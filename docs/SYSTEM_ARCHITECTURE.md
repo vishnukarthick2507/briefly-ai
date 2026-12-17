@@ -69,3 +69,9 @@ Return clear validation, not-found, conflict, provider, and rate-limit errors. U
 
 ## Environment
 Use .env.example placeholders and local .env.local files. Keep real credentials out of Git.
+## Authentication and authorization
+Use Supabase Auth with Google OAuth as the primary sign-in and email/password as a fallback. Use @supabase/ssr for Next.js server/browser clients and an /auth/callback Route Handler to exchange the OAuth code for a cookie-backed session.
+
+Every protected page and Route Handler must verify the session. For project-scoped operations, verify project.user_id matches the authenticated user. Enable PostgreSQL RLS on projects and all child tables; child-table policies must check ownership through the parent project. Use session-scoped Supabase clients for normal user requests. The service-role key bypasses RLS and must not be used as a shortcut for ordinary requests.
+
+Google OAuth has two separate redirect settings: Google's authorized redirect URI must be the Supabase callback URL shown in Supabase's Google provider settings; Supabase's allowed redirect URLs must include the app callback route (localhost and exact production domain). See docs/AUTH_AND_TEAM_SETUP.md for the full setup checklist.
