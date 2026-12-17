@@ -6,6 +6,7 @@ Use PostgreSQL UUID primary keys. Preserve evidence and answer history. Classifi
 ## Tables
 ### projects
 - id UUID primary key
+- user_id UUID not null FK auth.users(id) on delete cascade; set from the verified Supabase session, never from client input
 - title TEXT not null
 - description TEXT not null
 - status: draft, analyzing, clarification, ready_for_brief, completed
@@ -47,6 +48,7 @@ create extension if not exists pgcrypto;
 
 create table if not exists projects (
   id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
   title text not null,
   description text not null,
   status text not null default 'draft' check (status in ('draft','analyzing','clarification','ready_for_brief','completed')),
@@ -112,3 +114,50 @@ create index if not exists idx_briefs_project_version on briefs(project_id, vers
 
 ## Security notes
 This is a hackathon schema, not a production multi-tenant design. If using service-role access, enforce project access in server code. Enable RLS before allowing browser database access. Do not expose the service-role key. Add agent execution tracing or requirement history only if time allows.
+## Authentication ownership and Row Level Security
+Enable RLS on every user-owned table. The authenticated user's ID comes from the verified Supabase session (`auth.uid()`), never from a browser-supplied `user_id`. Use the session-scoped Supabase client for ordinary app operations.
+
+```sql
+alter table projects enable row level security;
+alter table requirements enable row level security;
+alter table questions enable row level security;
+alter table answers enable row level security;
+alter table briefs enable row level security;
+
+create policy "owners manage their projects" on projects
+for all to authenticated
+using (user_id = (select auth.uid()))
+with check (user_id = (select auth.uid()));
+
+create policy "owners manage project requirements" on requirements
+for all to authenticated
+using (exists (select 1 from projects p where p.id = requirements.project_id and p.user_id = (select auth.uid())))
+with check (exists (select 1 from projects p where p.id = requirements.project_id and p.user_id = (select auth.uid())));
+
+create policy "owners manage project questions" on questions
+for all to authenticated
+using (exists (select 1 from projects p where p.id = questions.project_id and p.user_id = (select auth.uid())))
+with check (exists (select 1 from projects p where p.id = questions.project_id and p.user_id = (select auth.uid())));
+
+create policy "owners manage answers for their projects" on answers
+for all to authenticated
+using (exists (
+  select 1 from questions q
+  join projects p on p.id = q.project_id
+  where q.id = answers.question_id and p.user_id = (select auth.uid())
+))
+with check (exists (
+  select 1 from questions q
+  join projects p on p.id = q.project_id
+  where q.id = answers.question_id and p.user_id = (select auth.uid())
+));
+
+create policy "owners manage project briefs" on briefs
+for all to authenticated
+using (exists (select 1 from projects p where p.id = briefs.project_id and p.user_id = (select auth.uid())))
+with check (exists (select 1 from projects p where p.id = briefs.project_id and p.user_id = (select auth.uid())));
+```
+
+These are baseline owner-only policies for the MVP. Test them with two distinct authenticated users before deployment. If sharing projects with collaborators is added later, introduce explicit project-membership roles and revise the policies; do not make projects public to simplify collaboration.
+
+Do not use the Supabase service-role key for normal user requests: it bypasses RLS. If a privileged server operation requires it, the server must independently authenticate the user and verify project ownership before every read/write.
