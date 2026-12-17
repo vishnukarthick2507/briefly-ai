@@ -1,2 +1,40 @@
-# briefly-ai
-AI-powered multi-agent requirement engineering platform
+# Briefly AI
+
+AI-powered requirement engineering platform that turns vague client ideas into validated, traceable, development-ready project briefs.
+
+## Core principle
+AI assumptions must never silently become confirmed client requirements. Each requirement keeps source evidence and a separate client approval state.
+
+## MVP journey
+Idea → requirement extraction → classification → gap/risk analysis → clarification questions → answer validation → client review → brief generation and audit → PDF export.
+
+## Six logical agents
+1. Requirement Analyzer
+2. Requirement Classifier
+3. Gap & Risk Agent
+4. Question Generator
+5. Answer Validation Agent
+6. Brief Generation & Audit Agent
+
+The MVP uses one shared Gemini integration behind a server-side orchestrator. The six agents are separate logical modules with distinct responsibilities and typed outputs; adjacent stages may be batched into fewer model calls.
+
+## Proposed stack
+- Next.js 16 App Router + TypeScript (frontend and backend Route Handlers)
+- Google Gemini API (server-side only)
+- Supabase PostgreSQL
+- Zod, Tailwind CSS, PDFKit
+- GitHub and Vercel
+
+## Documentation
+- [Project Plan](docs/PROJECT_PLAN.md)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Agent Specifications](docs/AGENT_SPECIFICATIONS.md)
+- [Database Schema](docs/DATABASE_SCHEMA.md)
+- [API Contracts](docs/API_CONTRACTS.md)
+- [Six-Person Team Tasks](docs/TEAM_TASKS.md)
+
+## Security
+Never commit .env.local, API keys, Supabase service-role keys, or real client data. Keep secrets server-side. See .env.example for variable names only.
+
+## Current stage
+Planning and technical contracts. Application implementation has not yet been added.
