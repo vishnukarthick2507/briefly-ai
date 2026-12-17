@@ -32,9 +32,13 @@ The MVP uses one shared Gemini integration behind a server-side orchestrator. Th
 - [Database Schema](docs/DATABASE_SCHEMA.md)
 - [API Contracts](docs/API_CONTRACTS.md)
 - [Six-Person Team Tasks](docs/TEAM_TASKS.md)
+- [Google Authentication & Team Setup](docs/AUTH_AND_TEAM_SETUP.md)
+
+## Authentication
+Use Supabase Auth with Google OAuth as the primary sign-in option and email/password as a fallback. See [Authentication & Team Setup](docs/AUTH_AND_TEAM_SETUP.md) for Google Cloud, Supabase, redirect URL, GitHub collaboration, and secret-sharing instructions. Project ownership must be enforced by server checks and PostgreSQL RLS.
 
 ## Security
-Never commit .env.local, API keys, Supabase service-role keys, or real client data. Keep secrets server-side. See .env.example for variable names only.
+Never commit .env.local, Google OAuth secrets, API keys, Supabase service-role keys, or real client data. Keep secrets server-side. See .env.example for variable names only.
 
 ## Current stage
 Planning and technical contracts. Application implementation has not yet been added.
