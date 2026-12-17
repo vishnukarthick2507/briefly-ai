@@ -25,6 +25,11 @@ The MVP uses one shared Gemini integration behind a server-side orchestrator. Th
 - Zod, Tailwind CSS, PDFKit
 - GitHub and Vercel
 
+## Supabase setup
+The repository includes `supabase/config.toml` and an initial migration at `supabase/migrations/20261217000000_initial_schema.sql`. The migration creates user-owned projects, requirements, questions, answers, and briefs, and enables owner-scoped RLS policies. Review and test migrations before applying them to the hosted project.
+
+To connect the repository to Supabase, open Project Settings → Integrations → GitHub Integration, authorize Supabase, select this repository, set Working directory to `.`, and enable the integration. This is separate from connecting GitHub to ChatGPT. See [Supabase GitHub integration docs](https://supabase.com/docs/guides/deployment/branching/github-integration).
+
 ## Documentation
 - [Project Plan](docs/PROJECT_PLAN.md)
 - [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
