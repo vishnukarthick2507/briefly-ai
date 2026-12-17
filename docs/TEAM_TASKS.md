@@ -56,3 +56,14 @@ Build Brief Generation & Audit Agent, PDF export, end-to-end tests, demo script,
 
 ## Definition of done
 Merged code, successful build, basic tests or verification notes, agreed contracts respected, and no breakage to the end-to-end journey. Under time pressure, cut extras before cutting the core flow.
+## Authentication ownership (add before feature implementation)
+- Member 2 owns the Supabase SSR integration, OAuth callback route, protected Route Handlers, and session verification.
+- Member 5 owns the user_id migration, project ownership checks, RLS policies, and two-user isolation tests.
+- Member 1 adds Google sign-in UI, loading/error states, sign-out UI, and protected navigation.
+- Member 6 verifies OAuth redirect URLs on localhost and production, tests login/logout, checks unauthorized API responses, and runs cross-user access tests.
+- All six teammates use their own GitHub accounts. The repository owner invites them as collaborators with Write access; only the owner should have Admin access.
+- Use feature branches and pull requests. Do not share passwords, OAuth secrets, Supabase service-role keys, or personal access tokens.
+- Only the designated project owner and required maintainers should have Supabase dashboard access. Share local secrets securely; each developer uses an ignored .env.local file.
+- Configure production secrets in Vercel Environment Variables. Never commit .env.local or real credentials.
+
+Authentication is a foundational gate: do not expose project creation, analysis, answer submission, brief generation, or PDF export until authentication and ownership checks are in place.
