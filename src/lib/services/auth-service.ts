@@ -1,4 +1,6 @@
 import { titleFromEmail } from "@/lib/utils";
+import { isDemoMode } from "@/lib/config";
+import { createSupabaseBrowserClient } from "@/lib/supabase/browser";
 
 export interface AuthUser {
   id: string;
@@ -24,12 +26,6 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Integration boundary for authentication. The demo implementation keeps a
- * browser-only session. A Supabase adapter can replace it with
- * `signInWithPassword`, `signUp`, and `signInWithOAuth` from `@supabase/ssr`
- * and redirect OAuth callbacks to `/auth/callback`, without changing forms.
- */
 export interface AuthService {
   signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
   signUpWithPassword(input: SignUpInput): Promise<AuthUser>;
@@ -37,6 +33,7 @@ export interface AuthService {
   signOut(): Promise<void>;
 }
 
+// ---------- Demo implementation (unchanged behavior) ----------
 const SESSION_STORAGE_KEY = "briefly-ai:demo-user:v1";
 
 export const DEFAULT_DEMO_USER: AuthUser = {
@@ -72,7 +69,7 @@ function writeStoredUser(user: AuthUser): void {
   try {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
   } catch {
-    // The in-memory snapshot still works for this tab if storage is blocked.
+    // ignore
   }
 }
 
@@ -81,11 +78,12 @@ function clearStoredUser(): void {
   try {
     window.localStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
-    // Ignore storage access errors in demo mode.
+    // ignore
   }
 }
 
-let cachedUser: AuthUser = typeof window !== "undefined" ? (readStoredUser() ?? DEFAULT_DEMO_USER) : DEFAULT_DEMO_USER;
+let cachedUser: AuthUser =
+  typeof window !== "undefined" ? readStoredUser() ?? DEFAULT_DEMO_USER : DEFAULT_DEMO_USER;
 const listeners = new Set<() => void>();
 
 function publishUser(user: AuthUser): void {
@@ -107,12 +105,10 @@ export function getServerAuthSnapshot(): AuthUser {
 }
 
 function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export const authService: AuthService = {
+const demoAuthService: AuthService = {
   async signInWithPassword(input) {
     await wait(800);
     const email = input.email.trim().toLowerCase();
@@ -132,7 +128,6 @@ export const authService: AuthService = {
     publishUser(user);
     return user;
   },
-
   async signUpWithPassword(input) {
     await wait(900);
     const user: AuthUser = {
@@ -144,18 +139,96 @@ export const authService: AuthService = {
     publishUser(user);
     return user;
   },
-
   async signInWithGoogle() {
     await wait(450);
-    throw new AuthError(
-      "Google sign-in is not connected in this demo. Use email and password to continue.",
-      "not_configured",
-    );
+    throw new AuthError("Google sign-in is not connected in this demo. Use email and password to continue.", "not_configured");
   },
-
   async signOut() {
     await wait(220);
     clearStoredUser();
     publishUser(DEFAULT_DEMO_USER);
   },
 };
+
+// ---------- Supabase implementation ----------
+function toAuthUser(user: { id: string; email?: string | null; user_metadata?: Record<string, unknown> }): AuthUser {
+  const meta = user.user_metadata ?? {};
+  const name =
+    (typeof meta.full_name === "string" && meta.full_name) ||
+    (typeof meta.name === "string" && meta.name) ||
+    titleFromEmail(user.email ?? "");
+  return { id: user.id, name, email: user.email ?? "" };
+}
+
+async function initSupabaseAuthStore() {
+  if (typeof window === "undefined") return;
+  try {
+    const supabase = createSupabaseBrowserClient();
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user) {
+      publishUser(toAuthUser(data.session.user));
+    }
+    supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        publishUser(toAuthUser(session.user));
+      } else {
+        publishUser(DEFAULT_DEMO_USER);
+      }
+    });
+  } catch {
+    // ignore
+  }
+}
+
+if (!isDemoMode && typeof window !== "undefined") {
+  void initSupabaseAuthStore();
+}
+
+const supabaseAuthService: AuthService = {
+  async signInWithPassword(input) {
+    const supabase = createSupabaseBrowserClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: input.email.trim(),
+      password: input.password,
+    });
+    if (error || !data.user) {
+      throw new AuthError(error?.message ?? "Invalid credentials.", "invalid_credentials");
+    }
+    const user = toAuthUser(data.user);
+    publishUser(user);
+    return user;
+  },
+  async signUpWithPassword(input) {
+    const supabase = createSupabaseBrowserClient();
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: { data: { full_name: input.name.trim() } },
+    });
+    if (error || !data.user) {
+      throw new AuthError(error?.message ?? "Sign up failed.", "unknown");
+    }
+    const user = toAuthUser(data.user);
+    publishUser(user);
+    return user;
+  },
+  async signInWithGoogle() {
+    const supabase = createSupabaseBrowserClient();
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) {
+      throw new AuthError(error.message, "not_configured");
+    }
+    // Redirect happens; return current snapshot.
+    return getAuthSnapshot();
+  },
+  async signOut() {
+    const supabase = createSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    publishUser(DEFAULT_DEMO_USER);
+  },
+};
+
+export const authService: AuthService = isDemoMode ? demoAuthService : supabaseAuthService;

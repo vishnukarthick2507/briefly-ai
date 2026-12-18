@@ -109,9 +109,9 @@ function deriveProjectStatus(project: Project): Project["status"] {
   );
 
   if (latestBrief?.auditStatus === "pass" && allActiveSettled) return "completed";
-  if (hasOpenQuestions) return "clarification";
-  if (latestBrief?.auditStatus === "pass") return "ready_for_brief";
-  return "ready_for_brief";
+  if (hasOpenQuestions) return "clarification_required";
+  if (latestBrief?.auditStatus === "pass") return "awaiting_client_review";
+  return "awaiting_client_review";
 }
 
 function auditSummary(audit: BriefAudit, status: string): string {
@@ -184,7 +184,7 @@ export const mockProjectService: ProjectService = {
       description: input.description.trim(),
       industry: input.industry,
       initialIdea: input.initialIdea.trim(),
-      status: "clarification",
+      status: "clarification_required",
       createdAt,
       updatedAt: createdAt,
       requirements: analysis.requirements,

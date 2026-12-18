@@ -45,8 +45,8 @@ import type { Project, ProjectStatus } from "@/types";
 type StatusFilter = "all" | ProjectStatus;
 
 const FILTER_ORDER: ProjectStatus[] = [
-  "clarification",
-  "ready_for_brief",
+  "clarification_required",
+  "awaiting_client_review",
   "completed",
   "analyzing",
   "draft",

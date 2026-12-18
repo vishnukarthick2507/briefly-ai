@@ -1,8 +1,8 @@
+import { isDemoMode } from "@/lib/config";
 import { mockProjectService } from "@/lib/services/mock-project-service";
+import { supabaseProjectService } from "@/lib/services/supabase-project-service";
 import type { ProjectService } from "@/lib/services/project-service";
 
-/**
- * Swap this adapter for a Supabase-backed implementation when the backend
- * routes are ready. Components only use the ProjectService interface.
- */
-export const projectService: ProjectService = mockProjectService;
+export const projectService: ProjectService = isDemoMode
+  ? mockProjectService
+  : supabaseProjectService;

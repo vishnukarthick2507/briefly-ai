@@ -101,6 +101,51 @@ const EVENT_META: Record<ActivityType, EventMeta> = {
     icon: ShieldCheck,
     iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
   },
+  brief_submitted: {
+    category: "brief",
+    icon: FileText,
+    iconClass: "border-sky-400/20 bg-sky-500/10 text-sky-200",
+  },
+  clarification_requested: {
+    category: "answers",
+    icon: CircleHelp,
+    iconClass: "border-amber-400/20 bg-amber-500/10 text-amber-200",
+  },
+  clarification_responded: {
+    category: "answers",
+    icon: CheckCircle2,
+    iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
+  },
+  handover_accepted: {
+    category: "review",
+    icon: BadgeCheck,
+    iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
+  },
+  handover_rejected: {
+    category: "review",
+    icon: XCircle,
+    iconClass: "border-rose-400/20 bg-rose-500/10 text-rose-200",
+  },
+  developer_assigned: {
+    category: "project",
+    icon: FolderPlus,
+    iconClass: "border-violet-400/20 bg-violet-500/10 text-violet-200",
+  },
+  status_changed: {
+    category: "project",
+    icon: History,
+    iconClass: "border-slate-400/20 bg-slate-500/10 text-slate-200",
+  },
+  member_invited: {
+    category: "project",
+    icon: FolderPlus,
+    iconClass: "border-sky-400/20 bg-sky-500/10 text-sky-200",
+  },
+  member_removed: {
+    category: "project",
+    icon: XCircle,
+    iconClass: "border-rose-400/20 bg-rose-500/10 text-rose-200",
+  },
 };
 
 const CATEGORY_LABELS: Record<Exclude<FilterValue, "all">, string> = {
@@ -123,7 +168,7 @@ function formatTime(iso: string): string {
 
 function matchesFilter(event: ActivityEvent, filter: FilterValue): boolean {
   if (filter === "all") return true;
-  return EVENT_META[event.type].category === filter;
+  return EVENT_META[event.type as ActivityType]?.category === filter;
 }
 
 export function ActivityView() {
@@ -237,7 +282,7 @@ export function ActivityView() {
               </div>
               <ol className="px-5 py-2">
                 {groupEvents.map((event) => {
-                  const meta = EVENT_META[event.type];
+                  const meta = EVENT_META[event.type as ActivityType] ?? EVENT_META.project_created;
                   const Icon = meta.icon;
                   return (
                     <li
