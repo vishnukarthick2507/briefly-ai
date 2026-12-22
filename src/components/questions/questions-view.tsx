@@ -52,7 +52,7 @@ const SORT_ORDER: Record<QuestionStatus, number> = {
 export function QuestionsView() {
   const params = useParams<{ id: string }>();
   const { projects, ready } = useProjects();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
 
   if (!ready) return <PageSkeleton />;
@@ -100,6 +100,11 @@ export function QuestionsView() {
     .map(({ question }) => question);
 
   const hasFilters = statusFilter !== "all" || priorityFilter !== "all";
+  // The client interview asks one question at a time. The first open question
+  // is shown until it is answered, skipped or marked undecided. The "All" tab
+  // keeps the full history available.
+  const focusMode = statusFilter === "open";
+  const visible = focusMode ? filtered.slice(0, 1) : filtered;
 
   function clearFilters() {
     setStatusFilter("all");
@@ -250,8 +255,17 @@ export function QuestionsView() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
         <p>
-          Showing <span className="font-medium text-slate-300">{filtered.length}</span> of{" "}
-          {total} questions
+          {focusMode && filtered.length > 0 ? (
+            <>
+              Question <span className="font-medium text-slate-300">1</span> of{" "}
+              {filtered.length} open · one at a time
+            </>
+          ) : (
+            <>
+              Showing <span className="font-medium text-slate-300">{filtered.length}</span> of{" "}
+              {total} questions
+            </>
+          )}
         </p>
         {hasFilters ? (
           <button
@@ -266,7 +280,7 @@ export function QuestionsView() {
 
       {filtered.length > 0 ? (
         <div className="space-y-4">
-          {filtered.map((question) => (
+          {visible.map((question) => (
             <QuestionCard
               key={question.id}
               question={question}
@@ -278,6 +292,17 @@ export function QuestionsView() {
               }
             />
           ))}
+          {focusMode ? (
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <p>
+                Answer this question to see the next one. New follow-up questions appear here
+                automatically.
+              </p>
+              <Button variant="secondary" size="sm" onClick={() => setStatusFilter("all")}>
+                Show all questions
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : statusFilter === "open" && openCount === 0 && priorityFilter === "all" ? (
         <EmptyState
@@ -308,10 +333,11 @@ export function QuestionsView() {
       <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500">
         <SkipForward className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <p>
-          <span className="font-medium text-slate-300">Validation is explicit:</span> a mock
-          validator accepts complete answers, records the original wording, and returns any
-          linked requirement to pending review. Skipped or undecided questions never update
-          a requirement.
+          <span className="font-medium text-slate-300">Validation is explicit:</span> the AI
+          Answer Validator checks each answer for clarity and conflicts. An accepted answer is
+          recorded with its original wording and returns any linked requirement to pending
+          review. Unclear or conflicting answers stay open and can add a follow-up question.
+          Skipped or undecided questions never update a requirement.
         </p>
       </div>
     </div>

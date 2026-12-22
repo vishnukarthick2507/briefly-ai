@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
 import { developerNoteSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
@@ -21,7 +20,7 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     })
     .select("*")
     .single();
-  if (error || !inserted) throw new Error(error?.message ?? "Note failed");
+  if (error || !inserted) dbError("developer_notes.insert", error);
 
   await appendAudit(ctx.supabase, {
     projectId: id,

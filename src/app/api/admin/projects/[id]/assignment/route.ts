@@ -1,25 +1,39 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, requireAdmin, dbError, appendAudit, ApiError } from "@/lib/server/api";
 import { assignmentSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
+import { notifyDeveloperAssigned } from "@/lib/server/notifications";
 
 export const PATCH = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
-  if (ctx.profile.role !== "developer" && ctx.profile.role !== "admin") {
-    return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "You do not have permission to do that." } }, { status: 403 });
-  }
+  await requireAdmin(ctx);
 
   const body = await parseJson(request, assignmentSchema);
 
-  const { error } = await ctx.supabase
+  if (body.developerId) {
+    const { data: targetProfile, error: profileError } = await ctx.supabase
+      .from("profiles")
+      .select("id, role")
+      .eq("id", body.developerId)
+      .maybeSingle();
+    if (profileError) dbError("profiles.lookup_assignee", profileError);
+    if (!targetProfile || targetProfile.role !== "developer") {
+      throw new ApiError(400, "VALIDATION_ERROR", "Choose a user with the developer role.");
+    }
+  }
+
+  const assignedAt = body.developerId ? new Date().toISOString() : null;
+  const { data: updatedRow, error } = await ctx.supabase
     .from("projects")
     .update({
       assigned_developer_id: body.developerId,
-      assigned_at: body.developerId ? new Date().toISOString() : null,
+      assigned_at: assignedAt,
     })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
+    .eq("id", id)
+    .select("id, title")
+    .maybeSingle();
+  if (error) dbError("projects.assign", error);
+  if (!updatedRow) throw new ApiError(404, "NOT_FOUND", "Project not found.");
 
   await appendAudit(ctx.supabase, {
     projectId: id,
@@ -27,6 +41,15 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
     title: "Developer assigned",
     detail: body.developerId ? `Assigned to ${body.developerId}` : "Assignment cleared.",
   });
+
+  if (body.developerId && assignedAt) {
+    await notifyDeveloperAssigned({
+      projectId: id,
+      projectTitle: (updatedRow.title as string) ?? "Project",
+      developerId: body.developerId,
+      assignedAt,
+    });
+  }
 
   return NextResponse.json({ success: true, data: { developerId: body.developerId }, error: null });
 });

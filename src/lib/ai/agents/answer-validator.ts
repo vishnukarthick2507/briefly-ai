@@ -33,7 +33,7 @@ Never silently overwrite an approved requirement. If an answer would change an a
         JSON.stringify(input.previousAnswers.slice(0, 30)),
         6000,
       ),
-      'Return JSON: { "interpretation", "validationStatus": "accepted|needs_clarification|conflict|undecided", "validationNotes", "contradictions": [{ "description", "requirementCode" }], "requirementUpdates": [{ "requirementCode", "proposedStatus": "confirmed|unclear|assumption|missing", "proposedDescription": string|null, "evidence", "rationale" }], "newRequirements": [{ "title", "description", "category", "priority", "evidence" }], "followUpQuestion": { "question", "reason", "priority", "answerType", "options" } | null }.',
+      'Return JSON: { "interpretation", "validationStatus": "accepted|needs_clarification|conflict|undecided", "validationNotes", "contradictions": [{ "description", "requirementCode" }], "requirementUpdates": [{ "requirementCode", "proposedStatus": "confirmed|unclear|assumption|missing", "proposedDescription": string|null, "evidence", "rationale" }], "newRequirements": [{ "title", "description", "category": "functional|non_functional|business|constraint|integration|security|performance|usability|other", "priority": "high|medium|low", "evidence" }], "followUpQuestion": { "question", "reason", "priority", "answerType": "text|single_choice|multi_choice|boolean", "options" } | null }.',
     ].join("\n\n");
     const result = await client.generateJson(
       { stage: this.stage, system: this.system, prompt },

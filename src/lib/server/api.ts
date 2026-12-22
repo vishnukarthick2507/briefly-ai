@@ -13,6 +13,7 @@ export type ApiErrorCode =
   | "CONFLICT"
   | "AI_PROVIDER_ERROR"
   | "RATE_LIMITED"
+  | "SERVICE_UNAVAILABLE"
   | "CONFIGURATION_ERROR"
   | "INTERNAL_ERROR";
 
@@ -48,7 +49,15 @@ export function jsonError(
 
 export function errorResponse(error: unknown): NextResponse {
   if (error instanceof ApiError) {
-    return jsonError(error.status, error.code, error.message, error.details);
+    const response = jsonError(error.status, error.code, error.message, error.details);
+    const retryAfter =
+      error.details && typeof error.details === "object"
+        ? (error.details as { retryAfterSeconds?: unknown }).retryAfterSeconds
+        : undefined;
+    if (error.code === "RATE_LIMITED" && typeof retryAfter === "number") {
+      response.headers.set("Retry-After", String(retryAfter));
+    }
+    return response;
   }
   if (error instanceof ZodError) {
     const first = error.issues[0];
@@ -64,16 +73,28 @@ export function errorResponse(error: unknown): NextResponse {
     );
   }
   if (error instanceof AiError) {
-    const status = error.code === "timeout" ? 504 : error.code === "not_configured" ? 503 : 502;
+    const status =
+      error.code === "timeout"
+        ? 504
+        : error.code === "not_configured"
+          ? 503
+          : error.code === "quota"
+            ? 429
+            : 502;
     const message =
       error.code === "not_configured"
         ? error.message
         : error.code === "timeout"
           ? "The AI provider took too long to respond. Please try again."
-          : "The AI provider returned an unusable response. No changes were saved. Please try again.";
+          : error.code === "quota"
+            ? "The AI provider is busy or the quota is exhausted. Wait a moment and try again."
+            : "The AI provider returned an unusable response. No changes were saved. Please try again.";
     console.error(
       JSON.stringify({ scope: "api", error: "ai", code: error.code, message: error.message.slice(0, 300) }),
     );
+    if (error.code === "quota") {
+      return jsonError(429, "RATE_LIMITED", message);
+    }
     return jsonError(status, "AI_PROVIDER_ERROR", message);
   }
   console.error(
@@ -188,11 +209,11 @@ export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
   }
 }
 
-export async function requireDeveloper(ctx: AuthContext): Promise<void> {
+export function requireDeveloper(ctx: AuthContext): void {
   requireRole(ctx, ["developer", "admin"]);
 }
 
-export async function requireAdmin(ctx: AuthContext): Promise<void> {
+export function requireAdmin(ctx: AuthContext): void {
   requireRole(ctx, ["admin"]);
 }
 
@@ -201,9 +222,19 @@ export function dbError(context: string, error: { message?: string; code?: strin
   const message = error?.message ?? "Database error";
   // Surface our own trigger/RLS error codes with safe messages.
   const known: Array<[RegExp, number, ApiErrorCode, string]> = [
+    [/CLARIFICATION_REQUEST_NOT_OPEN|PROJECT_MISMATCH/i, 409, "CONFLICT", "This clarification request is not open for a response."],
     [/FORBIDDEN_STATUS_TRANSITION|INVALID_STATUS_TRANSITION/i, 409, "CONFLICT", "That status change is not allowed."],
-    [/FORBIDDEN_ROLE_CHANGE|ONLY_PROJECT_OWNER/i, 403, "FORBIDDEN", "You do not have permission to do that."],
+    [/FORBIDDEN_ROLE_CHANGE|ONLY_PROJECT_OWNER|DEVELOPER_CANNOT_EDIT_CLIENT_CONTENT|FORBIDDEN_ASSIGNMENT_CHANGE|ADMIN_ASSIGNMENT_ONLY_ON_NON_HANDOVER|PROJECT_OWNER_IMMUTABLE/i, 403, "FORBIDDEN", "You do not have permission to do that."],
     [/row-level security|FORBIDDEN/i, 403, "FORBIDDEN", "You do not have permission to access this record."],
+    [/QUESTION_NOT_FOUND|PROJECT_NOT_FOUND/i, 404, "NOT_FOUND", "That record was not found."],
+    [/ANALYSIS_ALREADY_EXISTS/i, 409, "CONFLICT", "This project already has analysis results. Reload the project."],
+    [/PROJECT_FROZEN|IMMUTABLE_SUBMITTED_BRIEF|SUBMISSIONS_IMMUTABLE|SUBMISSION_ALREADY_DECIDED|OPEN_CLARIFICATIONS/i, 409, "CONFLICT", "This project or submission is locked and cannot be changed in its current state."],
+    [/PROJECT_NOT_REVIEWABLE|PROJECT_NOT_IN_CLARIFICATION|SUBMISSION_NOT_FOUND/i, 409, "CONFLICT", "This review action is not available in the current state."],
+    [/CANNOT_CHANGE_OWN_ROLE|LAST_ADMIN|INVALID_ROLE/i, 403, "FORBIDDEN", "That role change is not allowed."],
+    [/USER_NOT_FOUND/i, 404, "NOT_FOUND", "That user was not found."],
+    [/ANALYSIS_NOT_RETRYABLE/i, 409, "CONFLICT", "Only draft projects can be analyzed."],
+    [/PROJECT_NOT_SUBMITTABLE/i, 409, "CONFLICT", "This project cannot be submitted in its current state."],
+    [/BRIEF_REQUIRED/i, 409, "CONFLICT", "Generate a brief before submitting."],
     [/duplicate key/i, 409, "CONFLICT", "That record already exists."],
   ];
   for (const [pattern, status, code, safeMessage] of known) {
@@ -237,6 +268,41 @@ export async function appendAudit(
     // Audit failures should not hide a completed business action, but must be logged.
     console.error(
       JSON.stringify({ scope: "audit", error: error.message.slice(0, 200), event: input.eventType }),
+    );
+  }
+}
+
+export interface AiExecutionInput {
+  projectId: string | null;
+  stage: string;
+  model: string;
+  status: "success" | "error" | "timeout" | "invalid_output";
+  latencyMs?: number;
+  promptTokens?: number;
+  outputTokens?: number;
+  error?: string;
+}
+
+/** Persist one AI execution record for admins to inspect. Failures are logged, not thrown. */
+export async function recordAiExecution(
+  supabase: SupabaseClient,
+  input: AiExecutionInput,
+): Promise<void> {
+  const { error } = await supabase.rpc("record_ai_execution", {
+    p_project_id: input.projectId,
+    p_stage: input.stage,
+    p_provider: "gemini",
+    p_model: input.model,
+    p_status: input.status,
+    p_latency_ms: input.latencyMs ?? null,
+    p_prompt_tokens: input.promptTokens ?? null,
+    p_output_tokens: input.outputTokens ?? null,
+    p_error: input.error ? input.error.slice(0, 500) : null,
+    p_metadata: {},
+  });
+  if (error) {
+    console.error(
+      JSON.stringify({ scope: "ai", error: "execution_record_failed", stage: input.stage, message: error.message.slice(0, 200) }),
     );
   }
 }

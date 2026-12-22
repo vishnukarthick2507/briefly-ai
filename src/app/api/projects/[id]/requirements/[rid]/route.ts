@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError, ApiError } from "@/lib/server/api";
 import { requirementEditSchema } from "@/lib/workflow/schemas";
 
 export const PATCH = route(async (request: Request, context: { params: Promise<{ id: string; rid: string }> }) => {
@@ -10,7 +10,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
   assertCanEdit(access);
 
   const body = await parseJson(request, requirementEditSchema);
-  const { error } = await ctx.supabase
+  const { data: updatedRow, error } = await ctx.supabase
     .from("requirements")
     .update({
       title: body.title,
@@ -19,8 +19,11 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
       priority: body.priority,
     })
     .eq("id", rid)
-    .eq("project_id", id);
-  if (error) throw new Error(error.message);
+    .eq("project_id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) dbError("requirements.update", error);
+  if (!updatedRow) throw new ApiError(404, "NOT_FOUND", "Requirement not found.");
 
   const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);
   const project = await loadProject(ctx.supabase, id, names);

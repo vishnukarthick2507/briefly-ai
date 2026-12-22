@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
+import { notifySubmissionDecision } from "@/lib/server/notifications";
 import { handoverDecisionSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
@@ -12,36 +12,36 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
 
   const body = await parseJson(request, handoverDecisionSchema);
 
-  // Find latest submission.
-  const { data: submission } = await ctx.supabase
-    .from("project_submissions")
-    .select("id")
-    .eq("project_id", id)
-    .order("created_at", { ascending: false })
-    .limit(1)
+  const { data: projectRow } = await ctx.supabase
+    .from("projects")
+    .select("title, user_id")
+    .eq("id", id)
     .maybeSingle();
+  if (!projectRow) dbError("projects.lookup", { message: "PROJECT_NOT_FOUND" });
 
-  if (submission) {
-    await ctx.supabase
-      .from("project_submissions")
-      .update({
-        decision: body.decision,
-        decision_reason: body.reason ?? null,
-        decided_by: ctx.user.id,
-        decided_at: new Date().toISOString(),
-      })
-      .eq("id", submission.id);
-  }
+  const { data: reviewed, error: reviewError } = await ctx.supabase.rpc("review_project_submission", {
+    p_project_id: id,
+    p_decision: body.decision,
+    p_reason: body.reason ?? null,
+  });
+  if (reviewError || !reviewed) dbError("review_project_submission", reviewError);
+  const result = reviewed as {
+    submissionId: string;
+    submissionVersion: number;
+    decision: "accepted" | "rejected";
+    status: string;
+  };
 
-  const newStatus = body.decision === "accepted" ? "accepted" : "rejected";
-  await ctx.supabase.from("projects").update({ status: newStatus }).eq("id", id);
-
-  await appendAudit(ctx.supabase, {
+  await notifySubmissionDecision({
     projectId: id,
-    eventType: body.decision === "accepted" ? "handover_accepted" : "handover_rejected",
-    title: body.decision === "accepted" ? "Handover accepted" : "Handover rejected",
-    detail: body.reason ?? "",
+    projectTitle: projectRow.title as string,
+    ownerId: projectRow.user_id as string,
+    submissionId: result.submissionId,
+    submissionVersion: result.submissionVersion,
+    decision: result.decision,
+    reason: body.reason ?? null,
   });
 
+  const newStatus = result.status;
   return NextResponse.json({ success: true, data: { decision: body.decision, status: newStatus }, error: null });
 });

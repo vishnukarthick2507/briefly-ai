@@ -26,6 +26,7 @@ import {
   Textarea,
 } from "@/components/ui/form-controls";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { EXAMPLE_IDEAS } from "@/lib/mock-data/examples";
 import { useProjects } from "@/lib/providers/project-provider";
 import { INDUSTRY_OPTIONS } from "@/lib/status";
@@ -131,7 +132,10 @@ export function NewProjectView() {
       });
       toast({
         title: "Project created",
-        description: `${project.requirements.length} requirements and ${project.questions.length} clarification questions are ready to review.`,
+        description:
+          project.requirements.length > 0
+            ? `${project.requirements.length} requirements and ${project.questions.length} clarification questions are ready to review.`
+            : "Analysis did not add requirements. Open the project to review its status.",
         variant: "success",
       });
       router.push(`/projects/${project.id}`);
@@ -402,8 +406,18 @@ export function NewProjectView() {
           <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500">
             <Info className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
             <p>
-              <span className="font-medium text-slate-300">Mock analysis:</span> this frontend
-              uses a local rule-based analyser. No AI request is made and no key is exposed.
+              {isDemoMode ? (
+                <>
+                  <span className="font-medium text-slate-300">Mock analysis:</span> this
+                  frontend uses a local rule-based analyser. No AI request is made and no key
+                  is exposed.
+                </>
+              ) : (
+                <>
+                  <span className="font-medium text-slate-300">Server-side AI analysis:</span>{" "}
+                  your idea is analysed by the server. The AI key is never sent to the browser.
+                </>
+              )}
             </p>
           </div>
         </aside>

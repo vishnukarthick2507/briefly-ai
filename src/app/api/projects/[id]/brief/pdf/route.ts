@@ -1,11 +1,32 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireUser } from "@/lib/server/api";
+import { route, requireUser, requireAdmin } from "@/lib/server/api";
 import PDFDocument from "pdfkit";
+
+function safeMapArray<T>(arr: T[] | undefined, mapper: (item: T, index: number) => string): string[] {
+  if (!arr || arr.length === 0) return [];
+  return arr.map(mapper);
+}
+
+function safeText(body: string | string[] | undefined | null): string {
+  if (Array.isArray(body)) {
+    return body.filter((item): item is string => Boolean(item)).join("\n• ");
+  }
+  if (body && typeof body === "string") return body;
+  return "";
+}
+
+function safeSectionTitle(doc: any, title: string) {
+  doc.moveDown(0.5);
+  doc.fontSize(13).fillColor("#000").text(title, { underline: true });
+  doc.moveDown(0.3);
+  doc.fontSize(10).fillColor("#222");
+}
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
+  await requireAdmin(ctx);
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
 
   const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);
@@ -16,7 +37,7 @@ export const GET = route(async (_request: Request, context: { params: Promise<{ 
   if (!brief) {
     return NextResponse.json(
       { success: false, data: null, error: { code: "NOT_FOUND", message: "No brief has been generated yet." } },
-      { status: 404 },
+      { status: 404 }
     );
   }
 
@@ -35,34 +56,73 @@ export const GET = route(async (_request: Request, context: { params: Promise<{ 
   doc.moveDown(1);
 
   const c = brief.content;
-  const section = (title: string, body?: string | string[]) => {
-    doc.moveDown(0.5);
-    doc.fontSize(13).fillColor("#000").text(title, { underline: true });
-    doc.moveDown(0.3);
-    doc.fontSize(10).fillColor("#222");
-    if (Array.isArray(body)) {
-      body.forEach((item) => doc.text(`• ${item}`));
-    } else if (body) {
-      doc.text(body);
-    }
-  };
 
-  section("Executive summary", c.executiveSummary);
-  section("Business objective", c.businessObjective);
-  section("Problem statement", c.problemStatement);
-  section("Target users", c.targetUsers);
-  section("Scope", c.scope);
-  section("Out of scope", c.outOfScope);
-  section("Functional requirements", c.functionalRequirements.map((r) => `${r.code} · ${r.title}: ${r.description}`));
-  section("Non-functional requirements", c.nonFunctionalRequirements.map((r) => `${r.code} · ${r.title}: ${r.description}`));
-  section("Technical constraints", c.technicalConstraints);
-  section("Dependencies", c.dependencies);
-  section("Acceptance criteria", c.acceptanceCriteria);
-  section("Risks", c.risks.map((r) => `${r.title} (${r.severity}): ${r.description}`));
-  section("Assumptions", c.assumptions.map((a) => `${a.code}: ${a.text}`));
-  section("Unresolved questions", c.unresolvedQuestions.map((q) => q.question));
-  if (c.traceability?.length) {
-    section("Traceability", c.traceability.map((t) => `${t.code} · ${t.title} · ${t.classification} · ${t.approval}`));
+  // Executive summary - always render
+  safeSectionTitle(doc, "Executive summary");
+  doc.fontSize(10).fillColor("#222").text(c.executiveSummary || "No executive summary provided");
+
+  // Business objective
+  safeSectionTitle(doc, "Business objective");
+  doc.fontSize(10).fillColor("#222").text(safeText(c.businessObjective));
+
+  // Problem statement
+  safeSectionTitle(doc, "Problem statement");
+  doc.fontSize(10).fillColor("#222").text(safeText(c.problemStatement));
+
+  // Target users
+  safeSectionTitle(doc, "Target users");
+  doc.fontSize(10).fillColor("#222").text(Array.isArray(c.targetUsers) ? c.targetUsers.join(", ") : (c.targetUsers || "Not specified"));
+
+  // Scope
+  safeSectionTitle(doc, "Scope");
+  doc.fontSize(10).fillColor("#222").text(Array.isArray(c.scope) ? c.scope.join(", ") : (c.scope || "Not specified"));
+
+  // Out of scope
+  safeSectionTitle(doc, "Out of scope");
+  doc.fontSize(10).fillColor("#222").text(Array.isArray(c.outOfScope) ? c.outOfScope.join(", ") : (c.outOfScope || "Not specified"));
+
+  // Functional requirements
+  safeSectionTitle(doc, "Functional requirements");
+  const funcReqs = safeMapArray(c.functionalRequirements, (r) => `${r.code} · ${r.title}: ${r.description}`);
+  funcReqs.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
+
+  // Non-functional requirements
+  safeSectionTitle(doc, "Non-functional requirements");
+  const nonFuncReqs = safeMapArray(c.nonFunctionalRequirements, (r) => `${r.code} · ${r.title}: ${r.description}`);
+  nonFuncReqs.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
+
+  // Technical constraints
+  safeSectionTitle(doc, "Technical constraints");
+  doc.fontSize(10).fillColor("#222").text(safeText(c.technicalConstraints));
+
+  // Dependencies
+  safeSectionTitle(doc, "Dependencies");
+  doc.fontSize(10).fillColor("#222").text(Array.isArray(c.dependencies) ? c.dependencies.join(", ") : (c.dependencies || "Not specified"));
+
+  // Acceptance criteria
+  safeSectionTitle(doc, "Acceptance criteria");
+  doc.fontSize(10).fillColor("#222").text(Array.isArray(c.acceptanceCriteria) ? c.acceptanceCriteria.join(", ") : (c.acceptanceCriteria || "Not specified"));
+
+  // Risks
+  safeSectionTitle(doc, "Risks");
+  const risks = safeMapArray(c.risks, (r) => `${r.title} (${r.severity}): ${r.description || "No description"}`);
+  risks.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
+
+  // Assumptions
+  safeSectionTitle(doc, "Assumptions");
+  const assumptions = safeMapArray(c.assumptions, (a) => `${a.code}: ${a.text || "No text"}`);
+  assumptions.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
+
+  // Unresolved questions
+  safeSectionTitle(doc, "Unresolved questions");
+  const questions = safeMapArray(c.unresolvedQuestions, (q) => q.question || "Unresolved question");
+  questions.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
+
+  // Traceability (optional)
+  if (c.traceability && c.traceability.length > 0) {
+    safeSectionTitle(doc, "Traceability");
+    const traces = safeMapArray(c.traceability, (t) => `${t.code} · ${t.title} · ${t.classification} · ${t.approval}`);
+    traces.forEach((line) => doc.fontSize(10).fillColor("#222").text("• " + line));
   }
 
   doc.end();

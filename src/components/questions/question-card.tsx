@@ -55,16 +55,34 @@ export function QuestionCard({
   async function handleAnswer(input: AnswerInput) {
     setPendingAction(input.answerStatus);
     try {
-      await answerQuestion(projectId, question.id, input);
+      const updated = await answerQuestion(projectId, question.id, input);
       setEditing(false);
+      const updatedQuestion = updated.questions.find((item) => item.id === question.id);
+      const validationStatus = updatedQuestion?.validationStatus ?? null;
       if (input.answerStatus === "answered") {
-        toast({
-          title: "Answer validated",
-          description: requirement
-            ? `${requirement.code} is now confirmed from the client answer and marked for review. Any linked gaps were marked addressed.`
-            : "The client answer was recorded and validated against the question.",
-          variant: "success",
-        });
+        if (validationStatus === "conflict") {
+          toast({
+            title: "Conflict flagged",
+            description:
+              "The answer conflicts with an earlier decision. No requirement was overwritten. A follow-up question was added to resolve it.",
+            variant: "info",
+          });
+        } else if (validationStatus === "needs_clarification") {
+          toast({
+            title: "More detail needed",
+            description:
+              "The answer was too unclear to update scope. A follow-up question was added. The requirement was not confirmed.",
+            variant: "info",
+          });
+        } else {
+          toast({
+            title: "Answer validated",
+            description: requirement
+              ? `${requirement.code} is now confirmed from the client answer and marked for review. Any linked gaps were marked addressed.`
+              : "The client answer was recorded and validated against the question.",
+            variant: "success",
+          });
+        }
       } else if (input.answerStatus === "skipped") {
         toast({
           title: "Question skipped",

@@ -255,12 +255,28 @@ export async function requireProjectAccess(
   return access;
 }
 
+export const CONTENT_EDITABLE_STATUSES: ProjectStatus[] = [
+  "draft",
+  "clarification_required",
+  "awaiting_client_review",
+  "ready_for_submission",
+  "developer_clarification_required",
+  "rejected",
+];
+
 export function assertCanEdit(access: ProjectAccess): void {
   if (access.isDeveloper && !access.projectRole) {
     throw new ApiError(403, "FORBIDDEN", "Developers can review this project but cannot change client content.");
   }
   if (access.projectRole !== "owner" && access.projectRole !== "editor") {
     throw new ApiError(403, "FORBIDDEN", "You have read-only access to this project.");
+  }
+  if (!CONTENT_EDITABLE_STATUSES.includes(access.row.status)) {
+    throw new ApiError(
+      409,
+      "CONFLICT",
+      "This project is frozen while it is under developer review.",
+    );
   }
 }
 

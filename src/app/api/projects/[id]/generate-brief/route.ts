@@ -1,15 +1,20 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError, appendAudit, recordAiExecution } from "@/lib/server/api";
 import { generateBriefSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
-import { createGeminiClient } from "@/lib/ai/ai-client";
+import { createGeminiClient, AiError } from "@/lib/ai/ai-client";
 import { runBriefPipeline } from "@/lib/workflow/orchestrator";
 import type { BriefPipelineInput } from "@/lib/workflow/orchestrator";
+import { AI_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server/rate-limit";
+
+export const maxDuration = 60;
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
+  await enforceRateLimit(ctx.user.id, "brief", AI_RATE_LIMITS.brief, {
+    ip: getClientIp(request),
+  });
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   assertCanEdit(access);
 
@@ -50,31 +55,41 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
       : null,
   };
 
-  const result = await runBriefPipeline(client, input);
+  const startedAt = Date.now();
+  let result: Awaited<ReturnType<typeof runBriefPipeline>>;
+  try {
+    result = await runBriefPipeline(client, input);
+  } catch (aiError) {
+    const code = aiError instanceof AiError ? aiError.code : "error";
+    await recordAiExecution(ctx.supabase, {
+      projectId: id,
+      stage: "brief_generation_audit",
+      model: client.model,
+      status: code === "timeout" || code === "invalid_output" ? code : "error",
+      latencyMs: Date.now() - startedAt,
+      error: aiError instanceof Error ? aiError.message : "Brief generation failed",
+    });
+    throw aiError;
+  }
+  await recordAiExecution(ctx.supabase, {
+    projectId: id,
+    stage: "brief_generation_audit",
+    model: client.model,
+    status: "success",
+    latencyMs: Date.now() - startedAt,
+  });
 
-  // Determine next version.
-  const { data: maxRow } = await ctx.supabase
-    .from("briefs")
-    .select("version")
-    .eq("project_id", id)
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const nextVersion = ((maxRow?.version as number | undefined) ?? 0) + 1;
-
-  const { data: insertedBrief, error } = await ctx.supabase
-    .from("briefs")
-    .insert({
-      project_id: id,
-      version: nextVersion,
-      content: result.content,
-      audit_status: result.auditStatus,
-      audit_report: result.audit,
-      created_by: ctx.user.id,
-    })
-    .select("*")
-    .single();
-  if (error || !insertedBrief) throw new Error(error?.message ?? "Brief insert failed");
+  // Version allocation and insert are serialised by the database function.
+  const { data: createdBrief, error } = await ctx.supabase.rpc("create_brief_version", {
+    p_project_id: id,
+    p_content: result.content,
+    p_audit_status: result.auditStatus,
+    p_audit_report: result.audit,
+  });
+  if (error || !createdBrief) dbError("create_brief_version", error);
+  const created = createdBrief as { briefId: string; version: number };
+  const insertedBrief = { id: created.briefId };
+  const nextVersion = created.version;
 
   await appendAudit(ctx.supabase, {
     projectId: id,

@@ -1,6 +1,6 @@
 import type { StructuredAiClient } from "@/lib/ai/ai-client";
 import { analyzerOutputSchema, type AnalyzerOutput } from "@/lib/ai/schemas";
-import { listData, promptData, SHARED_RULES } from "@/lib/ai/agents/shared";
+import { promptData, SHARED_RULES } from "@/lib/ai/agents/shared";
 
 export interface AnalyzerInput {
   title: string;
@@ -31,7 +31,8 @@ export const requirementAnalyzerAgent = {
       promptData("budget", input.budget ?? "(not provided)", 200),
       promptData("timeline", input.timeline ?? "(not provided)", 200),
       promptData("additional_constraints", input.constraints ?? "(not provided)", 1500),
-      "Return JSON with keys: requirements[], userRoles[], integrations[], constraints[], dataRequirements[], userWorkflows[], explicitExclusions[], unknowns[], targetUsers[], businessObjective, problemStatement.",
+      "Return one JSON object with exactly these keys: requirements, userRoles, integrations, constraints, dataRequirements, userWorkflows, explicitExclusions, unknowns, targetUsers, businessObjective, problemStatement.",
+      "Types: requirements is an array of objects. Every other array (userRoles, integrations, constraints, dataRequirements, userWorkflows, explicitExclusions, unknowns, targetUsers) is an array of plain strings only, never objects. businessObjective and problemStatement are plain strings.",
       "Each requirement: { tempId, title, description, category: functional|non_functional|business|constraint|integration|security|performance|usability|other, priority: high|medium|low, evidence, sourceType: initial_input|ai_inference, confidence: 0-1 }.",
       "If the client did not state something that a developer would need, put it in unknowns[] instead of inventing a requirement.",
     ].join("\n\n");

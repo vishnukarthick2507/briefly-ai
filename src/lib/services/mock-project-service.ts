@@ -5,9 +5,11 @@ import type {
   BriefAudit,
   CreateProjectInput,
   Project,
+  ProjectSubmission,
   Requirement,
   RequirementEdit,
   ReviewDecision,
+  SubmitProjectInput,
 } from "@/types";
 import { cloneData, makeId, truncate } from "@/lib/utils";
 import { analyzeIdea } from "@/lib/mock-data/mock-analysis";
@@ -212,6 +214,62 @@ export const mockProjectService: ProjectService = {
 
     project.status = deriveProjectStatus(project);
     writeProjects(sortProjects([project, ...projects]));
+    return cloneProject(project);
+  },
+
+  async analyzeProject(projectId: string) {
+    await wait(200);
+    const projects = readProjects();
+    const project = getProjectOrThrow(projects, projectId);
+    if (project.requirements.length > 0 || project.questions.length > 0) {
+      throw new Error("This project already has analysis results.");
+    }
+    throw new Error(
+      "Analysis retry needs the Gemini service. Demo projects are analyzed in the browser.",
+    );
+  },
+
+  async submitProject(projectId: string, input: SubmitProjectInput) {
+    await wait(420);
+    const projects = readProjects();
+    const project = getProjectOrThrow(projects, projectId);
+    const brief = project.briefs[0];
+    if (!brief) throw new Error("Generate a brief before submitting.");
+    if (!input.briefReviewed || !input.unresolvedUnderstood || !input.scopeConfirmed) {
+      throw new Error("Confirm all three checklist items before submitting.");
+    }
+    const now = nowIso();
+    const submission: ProjectSubmission = {
+      id: makeId("sub"),
+      projectId: project.id,
+      submittedBy: "demo-user",
+      submittedByName: "Demo client",
+      briefId: brief.id,
+      briefVersion: brief.version,
+      checklist: {
+        briefReviewed: input.briefReviewed,
+        unresolvedUnderstood: input.unresolvedUnderstood,
+        scopeConfirmed: input.scopeConfirmed,
+      },
+      decision: null,
+      decisionReason: null,
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: now,
+    };
+    project.submission = submission;
+    project.status = "submitted_for_review";
+    project.updatedAt = now;
+    project.activity.unshift(
+      makeActivity(
+        project,
+        "brief_submitted",
+        "Project submitted for review",
+        `Brief v${brief.version} submitted to the developer queue.`,
+        now,
+      ),
+    );
+    writeProjects(sortProjects(projects));
     return cloneProject(project);
   },
 

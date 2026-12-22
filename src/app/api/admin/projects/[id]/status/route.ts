@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError, appendAudit, ApiError } from "@/lib/server/api";
 import { developerStatusSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
 
 export const PATCH = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
@@ -12,8 +11,14 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
 
   const body = await parseJson(request, developerStatusSchema);
 
-  const { error } = await ctx.supabase.from("projects").update({ status: body.status }).eq("id", id);
-  if (error) throw new Error(error.message);
+  const { data: updatedRow, error } = await ctx.supabase
+    .from("projects")
+    .update({ status: body.status })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) dbError("projects.status", error);
+  if (!updatedRow) throw new ApiError(404, "NOT_FOUND", "Project not found or not accessible.");
 
   await appendAudit(ctx.supabase, {
     projectId: id,

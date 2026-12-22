@@ -9,17 +9,19 @@ import {
   Download,
   FileText,
   Info,
-  Printer,
   RefreshCw,
+  Send,
   Sparkles,
 } from "lucide-react";
 import { BriefDocument } from "@/components/brief/brief-document";
+import { SubmitBriefDialog } from "@/components/brief/submit-brief-dialog";
 import { ProjectMissing } from "@/components/projects/project-missing";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { useProjects } from "@/lib/providers/project-provider";
 import { AUDIT_STATUS_META } from "@/lib/status";
 import { formatDateTime, percent } from "@/lib/utils";
@@ -67,10 +69,13 @@ function auditToastText(audit: {
 
 export function BriefView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, generateBrief } = useProjects();
+  const { projects, ready, generateBrief, submitProject } = useProjects();
   const { toast } = useToast();
   const [generating, setGenerating] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitOpen, setSubmitOpen] = useState(false);
 
   if (!ready) return <PageSkeleton />;
 
@@ -118,14 +123,77 @@ export function BriefView() {
     }
   }
 
-  function handleDownload() {
-    toast({
-      title: "Opening the print dialog",
-      description:
-        "Choose “Save as PDF” as the destination to download this brief. The file is created on your device.",
-      variant: "info",
-    });
-    window.print();
+  async function handleDownload() {
+    if (isDemoMode) {
+      toast({
+        title: "PDF export needs the connected workspace",
+        description: "Sign in with the connected account to download the server-generated PDF.",
+        variant: "info",
+      });
+      return;
+    }
+    setDownloading(true);
+    try {
+      const response = await fetch(`/api/projects/${projectId}/brief/pdf`, { cache: "no-store" });
+      if (!response.ok) {
+        let message = "The PDF could not be created.";
+        try {
+          const body = (await response.json()) as { error?: { message?: string } };
+          message = body?.error?.message ?? message;
+        } catch {
+          // keep the default message when the error body is not JSON
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const safeTitle =
+        (project?.title ?? "project")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "project";
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `brief-${safeTitle}-v${latest.version}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast({
+        title: "PDF downloaded",
+        description: `Brief v${latest.version} was saved as a PDF file.`,
+        variant: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "PDF not downloaded",
+        description: error instanceof Error ? error.message : "Please try again in a moment.",
+        variant: "error",
+      });
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  async function handleSubmit(input: Parameters<typeof submitProject>[1]) {
+    setSubmitting(true);
+    try {
+      const updated = await submitProject(projectId, input);
+      setSubmitOpen(false);
+      toast({
+        title: "Project submitted for review",
+        description: `Brief v${updated.briefs[0]?.version ?? latest.version} is now in the developer queue.`,
+        variant: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Project not submitted",
+        description: error instanceof Error ? error.message : "Please try again in a moment.",
+        variant: "error",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (!latest) {
@@ -215,6 +283,38 @@ export function BriefView() {
     );
   }
 
+  const isSubmitted = project.status === "submitted_for_review";
+  const isAccepted = project.status === "accepted";
+  const canSubmit = ["clarification_required", "awaiting_client_review", "ready_for_submission"].includes(
+    project.status,
+  );
+
+  // After submission, the client sees only a success confirmation.
+  // The internal brief and PDF download are restricted to Admin.
+  if (isSubmitted || isAccepted) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5">
+        <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-8 text-center">
+          <CheckCircle2 className="mx-auto size-12 text-emerald-400" aria-hidden />
+          <h2 className="mt-4 text-xl font-semibold text-white">
+            Project submitted for review
+          </h2>
+          <p className="mt-2 text-sm text-slate-400">
+            Your project has been submitted for developer review. You will receive a
+            notification when the review is complete. The internal brief is now managed
+            by the review team.
+          </p>
+          <Link
+            href="/dashboard"
+            className={buttonStyles("primary", "md", "justify-center mt-6")}
+          >
+            Back to dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   const auditMeta = AUDIT_STATUS_META[latest.auditStatus];
 
   return (
@@ -254,20 +354,35 @@ export function BriefView() {
             Regenerate
           </Button>
           <Button
-            onClick={handleDownload}
-            leftIcon={<Download className="size-4" aria-hidden />}
+            variant="secondary"
+            loading={downloading}
+            disabled={downloading}
+            onClick={() => {
+              void handleDownload();
+            }}
+            leftIcon={downloading ? undefined : <Download className="size-4" aria-hidden />}
             className="justify-center"
           >
-            Download PDF
+            {downloading ? "Preparing PDF…" : "Download PDF"}
           </Button>
+          {canSubmit ? (
+            <Button
+              onClick={() => setSubmitOpen(true)}
+              leftIcon={<Send className="size-4" aria-hidden />}
+              className="justify-center"
+            >
+              Submit for review
+            </Button>
+          ) : null}
         </div>
       </div>
 
       <div className="brief-actions print-hidden flex flex-col gap-2.5 rounded-xl border border-white/[0.06] bg-white/[0.018] px-4 py-3 text-[11px] leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-start gap-2.5">
-          <Printer className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
-          Download PDF opens your browser’s print dialog. Choose “Save as PDF” or a printer.
-          The brief has a print-friendly layout and nothing is uploaded.
+          <Download className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
+          {isSubmitted
+            ? "This brief was submitted for developer review. The submission keeps the exact version and audit findings."
+            : "Download PDF creates a server-generated PDF file of this brief version. Nothing is uploaded to a third party."}
         </span>
         <span className="inline-flex shrink-0 items-center gap-1.5 text-slate-400">
           <AlertTriangle className="size-3.5 text-amber-300/80" aria-hidden />
@@ -285,8 +400,10 @@ export function BriefView() {
 
       <div className="print-hidden mx-auto flex max-w-[920px] flex-col gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
         <p>
-          This brief is generated from the local demo project. It is a draft until the client
-          signs off, even when the audit passes.
+          {isDemoMode
+            ? "This brief is generated from the local demo project."
+            : "This brief is generated from the saved project data."}{" "}
+          It is a draft until the client signs off, even when the audit passes.
         </p>
         <Link
           href={`${base}/activity`}
@@ -300,10 +417,18 @@ export function BriefView() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Regenerate the project brief?"
-        description={`A new version (v${latest.version + 1}) will be created from the current requirements, answers, and approvals. Version ${latest.version} stays in this project’s local history and activity log.`}
+        description={`A new version (v${latest.version + 1}) will be created from the current requirements, answers, and approvals. Version ${latest.version} stays in this project’s history and activity log.`}
         confirmLabel="Regenerate brief"
         loading={generating}
         onConfirm={handleGenerate}
+      />
+
+      <SubmitBriefDialog
+        open={submitOpen}
+        onOpenChange={setSubmitOpen}
+        brief={latest}
+        loading={submitting}
+        onSubmit={handleSubmit}
       />
     </div>
   );

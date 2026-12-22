@@ -19,6 +19,7 @@ import { Button} from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { useProjects } from "@/lib/providers/project-provider";
 import { useAuthUser } from "@/lib/providers/use-auth-user";
 import { authService } from "@/lib/services/auth-service";
@@ -86,6 +87,7 @@ interface SidebarContentProps {
   pathname: string;
   projects: Project[];
   ready: boolean;
+  showDemo: boolean;
   onNavigate?: () => void;
   onClose?: () => void;
   onClearRequest: () => void;
@@ -95,6 +97,7 @@ function SidebarContent({
   pathname,
   projects,
   ready,
+  showDemo,
   onNavigate,
   onClose,
   onClearRequest,
@@ -211,25 +214,27 @@ function SidebarContent({
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-white/[0.06] p-4">
-        <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
-            <Info className="size-3.5 text-violet-300" aria-hidden />
-            Local demo workspace
+      {showDemo ? (
+        <div className="shrink-0 border-t border-white/[0.06] p-4">
+          <div className="rounded-xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-300">
+              <Info className="size-3.5 text-violet-300" aria-hidden />
+              Local demo workspace
+            </div>
+            <p className="mt-1.5 text-[11px] leading-5 text-slate-500">
+              Projects, answers, and briefs stay in this browser. Nothing is sent to a server.
+            </p>
+            <button
+              type="button"
+              onClick={onClearRequest}
+              className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 transition hover:text-rose-300"
+            >
+              <RotateCcw className="size-3" aria-hidden />
+              Clear demo data
+            </button>
           </div>
-          <p className="mt-1.5 text-[11px] leading-5 text-slate-500">
-            Projects, answers, and briefs stay in this browser. Nothing is sent to a server.
-          </p>
-          <button
-            type="button"
-            onClick={onClearRequest}
-            className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400 transition hover:text-rose-300"
-          >
-            <RotateCcw className="size-3" aria-hidden />
-            Clear demo data
-          </button>
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -238,6 +243,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const user = useAuthUser();
+  const demo = isDemoMode;
   const { toast } = useToast();
   const { projects, ready, loadError, reload, clearWorkspace } = useProjects();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -277,8 +283,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   async function handleSignOut() {
     setSigningOut(true);
     try {
-      await authService.signOut();
-      router.push("/");
+      if (demo) {
+        await authService.signOut();
+        router.push("/");
+      } else {
+        // Clear both the browser session and the server-side cookies.
+        try {
+          await authService.signOut();
+        } catch {
+          // The server sign-out below still clears the cookies.
+        }
+        await fetch("/auth/signout", { method: "POST" });
+        // Full navigation clears all client state after the server session ends.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign("/login");
+      }
     } catch {
       toast({
         title: "Sign out failed",
@@ -297,6 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           pathname={pathname}
           projects={projects}
           ready={ready}
+          showDemo={demo}
           onClearRequest={() => setClearOpen(true)}
         />
       </aside>
@@ -314,6 +334,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               pathname={pathname}
               projects={projects}
               ready={ready}
+              showDemo={demo}
               onNavigate={() => setMobileOpen(false)}
               onClose={() => setMobileOpen(false)}
               onClearRequest={() => {
@@ -369,21 +390,23 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-violet-200 md:inline-flex">
-              <span className="size-1.5 rounded-full bg-violet-400" aria-hidden />
-              Demo data
-            </span>
+            {demo ? (
+              <span className="hidden items-center gap-1.5 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-violet-200 md:inline-flex">
+                <span className="size-1.5 rounded-full bg-violet-400" aria-hidden />
+                Demo data
+              </span>
+            ) : null}
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl p-1.5 pr-2 outline-none transition hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-violet-400/60 [&::-webkit-details-marker]:hidden">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-xs font-semibold text-white ring-1 ring-inset ring-white/15">
-                  {initials(user.name)}
+                  {user ? initials(user.name) : "…"}
                 </span>
                 <span className="hidden min-w-0 text-left sm:block">
                   <span className="block max-w-[130px] truncate text-[13px] font-medium leading-tight text-slate-100">
-                    {user.name}
+                    {user?.name ?? "Account"}
                   </span>
                   <span className="mt-0.5 block max-w-[130px] truncate text-[11px] leading-tight text-slate-500">
-                    {user.email}
+                    {user?.email ?? "Loading session…"}
                   </span>
                 </span>
                 <ChevronDown
@@ -393,8 +416,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               </summary>
               <div className="absolute right-0 top-[calc(100%+10px)] z-50 w-64 rounded-xl border border-white/10 bg-[#111426] p-2 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.95)]">
                 <div className="px-2.5 py-2">
-                  <p className="truncate text-sm font-medium text-white">{user.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">{user.email}</p>
+                  <p className="truncate text-sm font-medium text-white">{user?.name ?? "Account"}</p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    {user?.email ?? "Loading session…"}
+                  </p>
                 </div>
                 <div className="my-1 h-px bg-white/[0.07]" />
                 <button
@@ -407,9 +432,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 >
                   <LogOut className="size-4 text-slate-500" aria-hidden />
                   {signingOut ? "Signing out…" : "Sign out"}
-                  <span className="ml-auto text-[10px] uppercase tracking-wider text-slate-600">
-                    Demo
-                  </span>
+                  {demo ? (
+                    <span className="ml-auto text-[10px] uppercase tracking-wider text-slate-600">
+                      Demo
+                    </span>
+                  ) : null}
                 </button>
               </div>
             </details>
@@ -445,16 +472,18 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
 
-      <ConfirmDialog
-        open={clearOpen}
-        onOpenChange={setClearOpen}
-        title="Clear the demo workspace?"
-        description="This removes every project from this browser, including seeded demo projects and anything you created. The database is not touched because this demo has no backend connection. You can restore the demo projects afterwards."
-        confirmLabel="Clear demo data"
-        tone="danger"
-        loading={clearing}
-        onConfirm={handleClearWorkspace}
-      />
+      {demo ? (
+        <ConfirmDialog
+          open={clearOpen}
+          onOpenChange={setClearOpen}
+          title="Clear the demo workspace?"
+          description="This removes every project from this browser, including seeded demo projects and anything you created. The database is not touched because this demo has no backend connection. You can restore the demo projects afterwards."
+          confirmLabel="Clear demo data"
+          tone="danger"
+          loading={clearing}
+          onConfirm={handleClearWorkspace}
+        />
+      ) : null}
     </div>
   );
 }

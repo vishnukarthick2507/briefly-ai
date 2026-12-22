@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
 import { updateProjectSchema } from "@/lib/workflow/schemas";
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
@@ -39,7 +39,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
 
   if (Object.keys(update).length > 0) {
     const { error } = await ctx.supabase.from("projects").update(update).eq("id", id);
-    if (error) throw new Error(error.message);
+    if (error) dbError("projects.update", error);
   }
 
   const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);

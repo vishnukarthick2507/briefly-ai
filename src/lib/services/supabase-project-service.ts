@@ -1,10 +1,4 @@
-import type {
-  AnswerInput,
-  CreateProjectInput,
-  Project,
-  RequirementEdit,
-  ReviewDecision,
-} from "@/types";
+import type { Project } from "@/types";
 import type { ProjectService } from "@/lib/services/project-service";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -32,6 +26,18 @@ export const supabaseProjectService: ProjectService = {
       method: "POST",
       body: JSON.stringify(input),
     });
+  },
+  async analyzeProject(projectId) {
+    return request<Project>(`/api/projects/${projectId}/analyze`, {
+      method: "POST",
+    });
+  },
+  async submitProject(projectId, input) {
+    const data = await request<{ project: Project }>(`/api/projects/${projectId}/submit`, {
+      method: "POST",
+      body: JSON.stringify(input),
+    });
+    return data.project;
   },
   async updateRequirement(projectId, requirementId, edit) {
     const data = await request<Project>(`/api/projects/${projectId}/requirements/${requirementId}`, {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { appOrigin } from "@/lib/server/auth-helpers";
 
 export async function GET(request: Request) {
   try {
@@ -8,7 +9,7 @@ export async function GET(request: Request) {
   } catch {
     // Ignore; still redirect.
   }
-  return NextResponse.redirect(new URL("/login", request.url));
+  return NextResponse.redirect(new URL("/login", appOrigin(request)));
 }
 
 export async function POST(request: Request) {

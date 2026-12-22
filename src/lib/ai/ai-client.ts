@@ -21,7 +21,7 @@ export interface AiJsonResult<T> {
   model: string;
 }
 
-export type AiErrorCode = "not_configured" | "timeout" | "provider" | "invalid_output";
+export type AiErrorCode = "not_configured" | "timeout" | "provider" | "invalid_output" | "quota";
 
 export class AiError extends Error {
   code: AiErrorCode;
@@ -32,6 +32,55 @@ export class AiError extends Error {
     this.code = code;
     this.retryable = retryable;
   }
+}
+
+/**
+ * Parses raw model text into a validated value. Empty text, invalid JSON and
+ * schema mismatches all become a retryable invalid_output error.
+ */
+export function parseModelText<T>(text: string, schema: ZodType<T>): T {
+  if (!text || text.trim().length === 0) {
+    throw new AiError("The AI response was empty.", "invalid_output", true);
+  }
+  let parsedJson: unknown;
+  try {
+    parsedJson = extractJson(text);
+  } catch {
+    throw new AiError("The AI response was not valid JSON.", "invalid_output", true);
+  }
+  const parsed = schema.safeParse(parsedJson);
+  if (!parsed.success) {
+    const issueSummary = parsed.error.issues
+      .slice(0, 3)
+      .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
+      .join("; ");
+    throw new AiError(
+      `The AI response did not match the expected format (${issueSummary}).`,
+      "invalid_output",
+      true,
+    );
+  }
+  return parsed.data;
+}
+
+/**
+ * Maps provider failures to safe, bounded errors. Quota and auth failures are
+ * not retried. The raw provider message is never returned to the client.
+ */
+export function classifyProviderError(error: unknown): AiError {
+  if (error instanceof AiError) return error;
+  const message = messageOf(error);
+  if (/RESOURCE_EXHAUSTED|quota|rate limit|\b429\b/i.test(message)) {
+    return new AiError("The AI provider quota is exhausted or rate limited.", "quota", false);
+  }
+  if (/API key|API_KEY_INVALID|PERMISSION_DENIED|\b401\b|\b403\b/i.test(message)) {
+    return new AiError("The AI provider rejected the server credentials.", "provider", false);
+  }
+  return new AiError(
+    `The AI provider request failed: ${message.slice(0, 300)}`,
+    "provider",
+    true,
+  );
 }
 
 /**
@@ -110,7 +159,8 @@ export function createGeminiClient(options?: {
   const model = options?.model ?? process.env.GEMINI_MODEL ?? DEFAULT_MODEL;
   const timeoutMs =
     options?.timeoutMs ?? Number(process.env.GEMINI_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
-  const maxAttempts = options?.maxAttempts ?? 3;
+  const maxAttempts = options?.maxAttempts ?? 4;
+  const retryBaseMs = Number(process.env.GEMINI_RETRY_BASE_MS ?? 800);
 
   return {
     provider: "gemini",
@@ -146,19 +196,7 @@ export function createGeminiClient(options?: {
           );
           const text = result.response.text();
           const usage = result.response.usageMetadata;
-          const parsedJson = extractJson(text);
-          const parsed = schema.safeParse(parsedJson);
-          if (!parsed.success) {
-            const issueSummary = parsed.error.issues
-              .slice(0, 3)
-              .map((issue) => `${issue.path.join(".") || "root"}: ${issue.message}`)
-              .join("; ");
-            throw new AiError(
-              `The AI response did not match the expected format (${issueSummary}).`,
-              "invalid_output",
-              true,
-            );
-          }
+          const parsedData = parseModelText(text, schema);
           // Log metadata only. Never log prompts, answers or model output.
           console.info(
             JSON.stringify({
@@ -173,7 +211,7 @@ export function createGeminiClient(options?: {
             }),
           );
           return {
-            data: parsed.data,
+            data: parsedData,
             model,
             usage: {
               promptTokens: usage?.promptTokenCount,
@@ -181,14 +219,7 @@ export function createGeminiClient(options?: {
             },
           };
         } catch (error) {
-          const normalized =
-            error instanceof AiError
-              ? error
-              : new AiError(
-                  `The AI provider request failed: ${messageOf(error).slice(0, 300)}`,
-                  "provider",
-                  true,
-                );
+          const normalized = classifyProviderError(error);
           lastError = normalized;
           console.warn(
             JSON.stringify({
@@ -202,7 +233,8 @@ export function createGeminiClient(options?: {
             }),
           );
           if (!normalized.retryable || attempt === maxAttempts) break;
-          await sleep(400 * 2 ** (attempt - 1));
+          // Bounded exponential backoff: 0.8s, 1.6s, 3.2s (capped at 5s).
+          await sleep(Math.min(5000, retryBaseMs * 2 ** (attempt - 1)));
         }
       }
 

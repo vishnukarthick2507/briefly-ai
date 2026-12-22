@@ -16,6 +16,7 @@ import { SectionHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/form-controls";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { isDemoMode } from "@/lib/config";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   GAP_KINDS,
@@ -297,10 +298,10 @@ export function RisksView() {
         <Info className="mt-0.5 size-4 shrink-0 text-slate-400" aria-hidden />
         <p className="text-[11px] leading-5 text-slate-500">
           <span className="font-medium text-slate-300">These are analysis notes, not client statements.</span>{" "}
-          Risks, gaps, contradictions, and dependencies are inferred by the mock analyser. In
-          the demo service, answering a linked question marks the related gaps as addressed
-          and updates the requirement evidence. Unresolved items always stay visible in the
-          brief audit.
+          {isDemoMode
+            ? "Risks, gaps, contradictions, and dependencies are inferred by the mock analyser. In the demo service, answering a linked question marks the related gaps as addressed and updates the requirement evidence."
+            : "Risks, gaps, contradictions, and dependencies are proposed by the AI analysis and answer validation steps. Answering a linked question can resolve related gaps and update requirement evidence."}{" "}
+          Unresolved items always stay visible in the brief audit.
         </p>
       </div>
     </div>

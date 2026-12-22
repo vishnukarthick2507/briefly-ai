@@ -10,6 +10,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     params.then((p) => {
@@ -51,6 +52,44 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
     if (json.success) setDetail(json.data);
   }
 
+  async function handleDownloadPDF() {
+    if (!id) return;
+    setDownloading(true);
+    try {
+      const response = await fetch(`/api/projects/${id}/brief/pdf`, { cache: "no-store" });
+      if (!response.ok) {
+        let message = "The PDF could not be created.";
+        try {
+          const body = (await response.json()) as { error?: { message?: string } };
+          message = body?.error?.message ?? message;
+        } catch {
+          // keep the default message when the error body is not JSON
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const safeTitle =
+        (detail?.summary.title ?? "project")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "project";
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `brief-${safeTitle}-v${detail?.summary.briefVersion ?? 1}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      console.log("PDF downloaded successfully");
+    } catch (error) {
+      console.error("PDF download failed:", error);
+      alert(error instanceof Error ? error.message : "Please try again in a moment.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   if (loading) return <div className="p-6 text-slate-400">Loading…</div>;
   if (error) return <div className="p-6 text-rose-400">{error}</div>;
   if (!detail) return <div className="p-6 text-slate-400">Not found.</div>;
@@ -88,6 +127,14 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
           <button onClick={() => decide("rejected")} className="rounded-lg bg-rose-600 px-4 py-2 text-white">
             Reject
           </button>
+          {detail?.summary.briefVersion && (
+            <button
+              onClick={handleDownloadPDF}
+              className="rounded-lg bg-violet-600 px-4 py-2 text-white"
+            >
+              Preview PDF
+            </button>
+          )}
         </div>
       </section>
 

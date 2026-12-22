@@ -9,10 +9,11 @@ import {
 } from "@/lib/services/auth-service";
 
 /**
- * Reads the browser-only demo session without a hydration mismatch. Replace
- * the store with a Supabase session provider when authentication is connected.
+ * Reads the current session user. In real deployments this is null until the
+ * Supabase session is known, or while signed out. Demo mode returns its
+ * labelled local user.
  */
-export function useAuthUser(): AuthUser {
+export function useAuthUser(): AuthUser | null {
   return useSyncExternalStore(
     subscribeAuth,
     getAuthSnapshot,

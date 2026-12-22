@@ -1,8 +1,7 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser } from "@/lib/server/api";
+import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
 import { reviewDecisionSchema } from "@/lib/workflow/schemas";
-import { appendAudit } from "@/lib/server/api";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string; rid: string }> }) => {
   const { id, rid } = await context.params;
@@ -35,15 +34,16 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     .update({ approval_status: body.decision })
     .eq("id", rid)
     .eq("project_id", id);
-  if (error) throw new Error(error.message);
+  if (error) dbError("requirements.review", error);
 
-  await ctx.supabase.from("requirement_revisions").insert({
+  const { error: revisionError } = await ctx.supabase.from("requirement_revisions").insert({
     project_id: id,
     requirement_id: rid,
     changed_by: ctx.user.id,
     change_type: body.decision === "approved" ? "approved" : body.decision === "rejected" ? "rejected" : "reopened",
     after: { approvalStatus: body.decision },
   });
+  if (revisionError) dbError("requirement_revisions.insert", revisionError);
 
   const eventType =
     body.decision === "approved"

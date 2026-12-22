@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { isDemoMode } from "@/lib/config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
@@ -335,10 +336,10 @@ export function ActivityView() {
       <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500">
         <History className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <p>
-          <span className="font-medium text-slate-300">Local audit trail:</span> these events
-          are part of the browser-only demo data. They are kept across page reloads in this
-          browser and cleared when you reset the demo workspace. No events are sent to a
-          server.
+          <span className="font-medium text-slate-300">Audit trail:</span>{" "}
+          {isDemoMode
+            ? "these events are part of the browser-only demo data. They are kept across page reloads in this browser and cleared when you reset the demo workspace. No events are sent to a server."
+            : "these events are saved on the server and limited by project access rules."}
         </p>
       </div>
     </div>

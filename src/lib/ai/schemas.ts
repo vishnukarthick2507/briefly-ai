@@ -12,8 +12,42 @@ import {
  * parsed with these schemas before anything is stored or returned.
  */
 
-const shortText = z.string().trim().min(2).max(300);
-const mediumText = z.string().trim().min(2).max(1500);
+/**
+ * Models sometimes wrap a short text item in an object (for example
+ * { role: "Customer" }). Turn those into plain readable strings before Zod
+ * enforces the existing text limits, so one loose item cannot break a run.
+ */
+function coerceModelText(value: unknown): unknown {
+  if (typeof value === "string" || value === null || value === undefined) return value;
+  if (Array.isArray(value)) {
+    const parts = value
+      .map((item) => {
+        const coerced = coerceModelText(item);
+        return typeof coerced === "string" ? coerced : null;
+      })
+      .filter((item): item is string => Boolean(item && item.trim()));
+    if (parts.length > 0) return parts.join("; ");
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    for (const key of ["name", "role", "title", "description", "text", "value"]) {
+      if (typeof record[key] === "string" && record[key].trim().length > 0) {
+        return record[key];
+      }
+    }
+    const parts = Object.values(record)
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+    if (parts.length > 0) return parts.join(" — ");
+    const numbers = Object.values(record)
+      .filter((item): item is number | boolean => typeof item === "number" || typeof item === "boolean")
+      .map(String);
+    if (numbers.length > 0) return numbers.join(" — ");
+  }
+  return value;
+}
+
+const shortText = z.preprocess(coerceModelText, z.string().trim().min(2).max(300));
+const mediumText = z.preprocess(coerceModelText, z.string().trim().min(2).max(1500));
 
 // 1. Requirement Analyzer -----------------------------------------------------
 export const analyzerItemSchema = z.object({

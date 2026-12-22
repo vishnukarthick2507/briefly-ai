@@ -24,6 +24,7 @@ import {
   Label,
 } from "@/components/ui/form-controls";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { AuthError, authService } from "@/lib/services/auth-service";
 import { cn } from "@/lib/utils";
 
@@ -41,6 +42,18 @@ interface AuthFormState {
 type FormErrors = Partial<Record<FieldName, string>>;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Google sign-in was cancelled. You can try again or use email and password.",
+  missing_code: "Google sign-in could not be completed. Please try again or use email and password.",
+  oauth_failed: "Google sign-in could not be completed. Please try again or use email and password.",
+  not_configured: "Google sign-in is not configured. Use email and password to continue.",
+};
+
+function authErrorMessage(code: string | undefined): string {
+  if (!code) return "Sign in could not be completed. Please try again.";
+  return AUTH_ERROR_MESSAGES[code] ?? "Sign in could not be completed. Please try again.";
+}
 
 const BRAND_POINTS = [
   {
@@ -89,10 +102,20 @@ function GoogleMark() {
   return <GoogleIcon />;
 }
 
-export function AuthView({ mode }: { mode: AuthMode }) {
+export function AuthView({
+  mode,
+  nextPath,
+  authError,
+}: {
+  mode: AuthMode;
+  nextPath?: string;
+  authError?: string;
+}) {
   const isSignup = mode === "signup";
   const router = useRouter();
   const { toast } = useToast();
+  const demo = isDemoMode;
+  const destination = nextPath ?? "/dashboard";
 
   const [form, setForm] = useState<AuthFormState>({
     name: "",
@@ -105,7 +128,14 @@ export function AuthView({ mode }: { mode: AuthMode }) {
   const [banner, setBanner] = useState<{
     variant: "error" | "info";
     message: string;
-  } | null>(null);
+  } | null>(
+    authError
+      ? {
+          variant: "error",
+          message: authErrorMessage(authError),
+        }
+      : null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -151,7 +181,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         next.confirmPassword = "Passwords do not match.";
       }
       if (!form.terms) {
-        next.terms = "Confirm that you understand this is a local demo.";
+        next.terms = demo
+          ? "Confirm that you understand this is a local demo."
+          : "Confirm that you agree to create an account.";
       }
     }
 
@@ -171,14 +203,24 @@ export function AuthView({ mode }: { mode: AuthMode }) {
     setBanner(null);
     try {
       if (isSignup) {
-        const user = await authService.signUpWithPassword({
+        const result = await authService.signUpWithPassword({
           name: form.name.trim(),
           email: form.email.trim(),
           password: form.password,
         });
+        if (result.needsEmailConfirmation) {
+          setBanner({
+            variant: "info",
+            message:
+              "Check your email for a confirmation link, then sign in to your workspace.",
+          });
+          return;
+        }
         toast({
-          title: `Welcome to Briefly AI, ${user.name.split(" ")[0]}`,
-          description: "Your demo workspace is ready. No real account was created.",
+          title: `Welcome to Briefly AI, ${result.user.name.split(" ")[0]}`,
+          description: demo
+            ? "Your demo workspace is ready. No real account was created."
+            : "Your account is ready.",
           variant: "success",
         });
       } else {
@@ -188,11 +230,19 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         });
         toast({
           title: `Welcome back, ${user.name.split(" ")[0]}`,
-          description: "You are signed in to the local demo workspace.",
+          description: demo
+            ? "You are signed in to the local demo workspace."
+            : "You are signed in.",
           variant: "success",
         });
       }
-      router.push("/dashboard");
+      // Use a full navigation so the proxy and route handlers see the fresh
+      // Supabase cookies and no stale client-router cache for /dashboard.
+      if (demo) {
+        router.push(destination);
+      } else {
+        window.location.assign(destination);
+      }
     } catch (error) {
       setBanner({
         variant: "error",
@@ -210,15 +260,19 @@ export function AuthView({ mode }: { mode: AuthMode }) {
     setGoogleLoading(true);
     setBanner(null);
     try {
-      await authService.signInWithGoogle();
-      router.push("/dashboard");
+      await authService.signInWithGoogle(nextPath);
+      if (demo) {
+        router.push(destination);
+      }
     } catch (error) {
       setBanner({
-        variant: "info",
+        variant: demo ? "info" : "error",
         message:
           error instanceof AuthError
             ? error.message
-            : "Google sign-in is not connected in this demo.",
+            : demo
+              ? "Google sign-in is not connected in this demo."
+              : "Google sign-in could not be started. Please try again or use email and password.",
       });
     } finally {
       setGoogleLoading(false);
@@ -347,7 +401,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
                 Continue with Google
               </Button>
               <p className="mt-2 text-center text-[11px] text-slate-500">
-                Google sign-in UI is ready for Supabase Auth. It is not connected in this demo.
+                {demo
+                  ? "Google sign-in UI is ready for Supabase Auth. It is not connected in this demo."
+                  : "You will be redirected to Google to finish signing in."}
               </p>
             </div>
 
@@ -419,7 +475,12 @@ export function AuthView({ mode }: { mode: AuthMode }) {
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="auth-password">Password</Label>
                   {!isSignup ? (
-                    <span className="text-[11px] text-slate-500">6+ characters in the demo</span>
+                    <Link
+                      href="/forgot-password"
+                      className="text-[11px] font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      Forgot password?
+                    </Link>
                   ) : null}
                 </div>
                 <Input
@@ -507,8 +568,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
                         className="mt-0.5 size-4 shrink-0 rounded border-white/20 bg-white/[0.04] accent-violet-500"
                       />
                       <span>
-                        I understand this is a frontend demo. No real account is created
-                        and nothing is sent to a server.
+                        {demo
+                          ? "I understand this is a frontend demo. No real account is created and nothing is sent to a server."
+                          : "I agree to create an account and use Briefly AI responsibly."}
                       </span>
                     </label>
                     <span id="auth-terms-error">
@@ -545,10 +607,12 @@ export function AuthView({ mode }: { mode: AuthMode }) {
               </Link>
             </p>
 
-            <div className="mt-8 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-center text-[11px] leading-5 text-slate-500">
-              <span className="font-medium text-slate-400">Demo mode</span> · No real account
-              is created. Your session stays in this browser.
-            </div>
+            {demo ? (
+              <div className="mt-8 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-center text-[11px] leading-5 text-slate-500">
+                <span className="font-medium text-slate-400">Demo mode</span> · No real account
+                is created. Your session stays in this browser.
+              </div>
+            ) : null}
           </div>
         </div>
 

@@ -154,6 +154,37 @@ export const profileUpdateSchema = z.object({
   fullName: trimmed(2, 120, "Name"),
 });
 
+export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address.");
+
+export const loginSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Enter your password.").max(200),
+});
+
+export const signupSchema = z.object({
+  name: trimmed(2, 120, "Full name"),
+  email: emailSchema,
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters.")
+    .max(200)
+    .regex(/[A-Za-z]/, "Include at least one letter.")
+    .regex(/\d/, "Include at least one number."),
+});
+
+export const passwordUpdateSchema = z.object({
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters.")
+    .max(200)
+    .regex(/[A-Za-z]/, "Include at least one letter.")
+    .regex(/\d/, "Include at least one number."),
+});
+
+export const roleUpdateSchema = z.object({
+  role: z.enum(["client", "developer", "admin"]),
+});
+
 export const idParamSchema = uuidSchema;
 
 export type AnswerInputPayload = z.infer<typeof answerInputSchema>;

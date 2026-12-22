@@ -1,5 +1,4 @@
 import type { AiJsonResult, StructuredAiClient } from "@/lib/ai/ai-client";
-import { analyzerOutputSchema, classifierOutputSchema } from "@/lib/ai/schemas";
 import { requirementAnalyzerAgent } from "@/lib/ai/agents/requirement-analyzer";
 import { requirementClassifierAgent } from "@/lib/ai/agents/requirement-classifier";
 import { gapRiskAgent } from "@/lib/ai/agents/gap-risk";
@@ -64,6 +63,13 @@ export interface AnalysisPipelineResult {
 
 const AI_META = { promptTokens: 0, outputTokens: 0 };
 export const EMPTY_USAGE: AiJsonResult<unknown>["usage"] = AI_META;
+
+const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
+
+/** Normalises question text so near-duplicate questions compare equal. */
+export function normalizeQuestionText(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
 
 /**
  * Deterministic server-side orchestrator for requirement analysis.
@@ -168,14 +174,24 @@ export async function runAnalysisPipeline(
   });
   stages.push(questionGeneratorAgent.stage);
 
-  const questions: QuestionDraft[] = questionResult.questions.map((question) => ({
-    question: question.question,
-    reason: question.reason,
-    priority: question.priority as Priority,
-    answerType: question.answerType,
-    options: question.answerType === "text" || question.answerType === "boolean" ? [] : question.options,
-    relatedTempIds: question.relatedTempIds.filter((id) => validTempIds.has(id)),
-  }));
+  const questions: QuestionDraft[] = [];
+  const seenQuestions = new Set<string>();
+  for (const question of questionResult.questions) {
+    const key = normalizeQuestionText(question.question);
+    if (!key || seenQuestions.has(key)) continue;
+    seenQuestions.add(key);
+    questions.push({
+      question: question.question,
+      reason: question.reason,
+      priority: question.priority as Priority,
+      answerType: question.answerType,
+      options:
+        question.answerType === "text" || question.answerType === "boolean"
+          ? []
+          : question.options,
+      relatedTempIds: question.relatedTempIds.filter((id) => validTempIds.has(id)),
+    });
+  }
 
   // Deterministic safeguard: every unresolved requirement needs at least one
   // question, even if the model returned none for it.
@@ -184,7 +200,7 @@ export async function runAnalysisPipeline(
     if (requirement.status === "confirmed") continue;
     if (coveredTempIds.has(requirement.tempId)) continue;
     coveredTempIds.add(requirement.tempId);
-    questions.push({
+    const fallbackQuestion: QuestionDraft = {
       question:
         requirement.status === "missing"
           ? `The brief needs information about “${requirement.title}”. What is required here?`
@@ -199,8 +215,16 @@ export async function runAnalysisPipeline(
       answerType: "text",
       options: [],
       relatedTempIds: [requirement.tempId],
-    });
+    };
+    const fallbackKey = normalizeQuestionText(fallbackQuestion.question);
+    if (seenQuestions.has(fallbackKey)) continue;
+    seenQuestions.add(fallbackKey);
+    questions.push(fallbackQuestion);
   }
+
+  // Highest-priority questions come first so the client answers one at a time
+  // in the order that matters most.
+  questions.sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
 
   const analysisContext: AnalysisContext = {
     targetUsers: analysis.targetUsers.length > 0 ? analysis.targetUsers : (input.targetAudience ? [input.targetAudience] : ["Users described in the client's initial idea"]),
@@ -377,11 +401,12 @@ export function planAnswerEffects(input: AnswerPlanInput): AnswerPlan {
       contradictions.push(blocked.reason);
     }
   }
-  // A conflicting answer never applies requirement changes automatically.
-  const appliedUpdates = validationStatus === "conflict" ? [] : updates;
+  // Only a clear, accepted answer may change requirements. Conflicting or
+  // uncertain answers never confirm scope silently.
+  const appliedUpdates = validationStatus === "accepted" ? updates : [];
 
   const newRequirements =
-    validationStatus === "conflict"
+    validationStatus !== "accepted"
       ? []
       : validation.newRequirements.map((item) => ({
           title: item.title,
@@ -396,7 +421,13 @@ export function planAnswerEffects(input: AnswerPlanInput): AnswerPlan {
         }));
 
   let followUpQuestion = validation.followUpQuestion;
-  if (validationStatus === "conflict" && !followUpQuestion) {
+  // If the plan turned an otherwise accepted answer into a conflict (for
+  // example because it would change an approved requirement), the model's
+  // original follow-up may not address the conflict. Use a conflict question.
+  if (
+    validationStatus === "conflict" &&
+    (!followUpQuestion || validation.validationStatus !== "conflict")
+  ) {
     followUpQuestion = {
       question: `Your answer conflicts with an earlier decision: ${contradictions[0] ?? "it changes an approved requirement."} Which decision should apply?`,
       reason: "Earlier approved decisions are never overwritten silently. The client must resolve the conflict.",

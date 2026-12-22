@@ -10,7 +10,7 @@ export default function AdminDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/admin/projects")
+    fetch("/api/admin/projects?status=submitted_for_review")
       .then((r) => r.json())
       .then((json) => {
         if (json.success) setProjects(json.data);
@@ -22,9 +22,19 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-white">Developer queue</h1>
-        <p className="text-sm text-slate-400">Submitted projects awaiting review.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-white">Developer queue</h1>
+          <p className="text-sm text-slate-400">Submitted projects awaiting review.</p>
+        </div>
+        <div className="flex gap-3 text-sm">
+          <Link href="/admin/users" className="text-violet-300 hover:underline">
+            Users and roles
+          </Link>
+          <Link href="/admin/notifications" className="text-violet-300 hover:underline">
+            Email delivery
+          </Link>
+        </div>
       </div>
       {loading && <p className="text-slate-400">Loading…</p>}
       {error && <p className="text-rose-400">{error}</p>}
