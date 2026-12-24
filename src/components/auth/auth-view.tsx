@@ -45,16 +45,9 @@ type FormErrors = Partial<Record<FieldName, string>>;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-const AUTH_ERROR_MESSAGES: Record<string, string> = {
-  access_denied: "Google sign-in was cancelled. You can try again or use email and password.",
-  missing_code: "Google sign-in could not be completed. Please try again or use email and password.",
-  oauth_failed: "Google sign-in could not be completed. Please try again or use email and password.",
-  not_configured: "Google sign-in is not configured. Use email and password to continue.",
-};
-
 function authErrorMessage(code: string | undefined): string {
   if (!code) return "Sign in could not be completed. Please try again.";
-  return AUTH_ERROR_MESSAGES[code] ?? "Sign in could not be completed. Please try again.";
+  return "Sign in could not be completed. Please try again.";
 }
 
 const BRAND_POINTS = [
