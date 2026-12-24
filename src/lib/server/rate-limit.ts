@@ -88,8 +88,8 @@ function requireDistributed(): boolean {
 
 /** Extracts Upstash Redis REST credentials from environment. */
 function redisConfig(): { url: string; token: string } | null {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url = process.env.UPSTASH_REDIS_REST_URL?.trim();
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN?.trim();
   return url && token ? { url, token } : null;
 }
 
@@ -168,12 +168,20 @@ async function redisCheck(
       Authorization: `Bearer ${redis.token}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify(["EVAL", LUA_SCRIPT, "1", key, String(ruleValue.windowMs)]),
+    body: JSON.stringify(["EVAL", LUA_SCRIPT, 1, key, String(ruleValue.windowMs)]),
     signal: AbortSignal.timeout(timeoutMs),
     cache: "no-store",
   });
   if (!response.ok) {
-    throw new Error(`Redis rate limit request failed with HTTP ${response.status}`);
+    let detail = "";
+    try {
+      detail = (await response.text()).slice(0, 100);
+    } catch {
+      // Ignore body read errors.
+    }
+    throw new Error(
+      `Redis rate limit request failed with HTTP ${response.status}${detail ? `: ${detail}` : ""}`,
+    );
   }
   const body = (await response.json()) as { result?: unknown; error?: unknown };
   if (body.error) throw new Error("Redis rate limit script failed");
