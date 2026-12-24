@@ -11,7 +11,7 @@ const messageSchema = z.object({
 // GET: Get internal team messages for a project
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -19,6 +19,8 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
+
+    const { id } = await params;
 
     // Get profile
     const { data: profile } = await supabase
@@ -35,7 +37,7 @@ export async function GET(
     const { data: project, error: projError } = await supabase
       .from("projects")
       .select("user_id, assigned_developer_id")
-      .eq("id", params.id)
+      .eq("id", id)
       .maybeSingle();
 
     if (projError || !project) {
@@ -54,7 +56,7 @@ export async function GET(
     const { data: messages, error } = await supabase
       .from("internal_team_messages")
       .select("*")
-      .eq("project_id", params.id)
+      .eq("project_id", id)
       .order("created_at", { ascending: true });
 
     if (error) throw error;
@@ -68,7 +70,7 @@ export async function GET(
 // POST: Send internal team message
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -76,6 +78,8 @@ export async function POST(
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
+
+    const { id } = await params;
 
     // Get profile
     const { data: profile } = await supabase
@@ -92,7 +96,7 @@ export async function POST(
     const { data: project, error: projError } = await supabase
       .from("projects")
       .select("user_id, assigned_developer_id")
-      .eq("id", params.id)
+      .eq("id", id)
       .maybeSingle();
 
     if (projError || !project) {
@@ -119,7 +123,7 @@ export async function POST(
     const { data, error } = await supabase
       .from("internal_team_messages")
       .insert({
-        project_id: params.id,
+        project_id: id,
         sender_id: user.id,
         recipient_role: profile.role,
         content,
@@ -133,7 +137,7 @@ export async function POST(
     const recipientRole = isAdmin ? "developer" : "admin";
     try {
       await supabase.rpc("append_audit_event", {
-        p_project_id: params.id,
+        p_project_id: id,
         p_event_type: "internal_message",
         p_title: "Internal message",
         p_detail: `Message from ${profile.full_name ?? "Unknown"} to ${recipientRole}`,

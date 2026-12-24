@@ -10,7 +10,7 @@ const messageSchema = z.object({
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -18,6 +18,8 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
+
+    const { id } = await params;
 
     // Get profile
     const { data: profile } = await supabase
@@ -34,7 +36,7 @@ export async function GET(
     const { data: project, error: projError } = await supabase
       .from("projects")
       .select("user_id, status")
-      .eq("id", params.id)
+      .eq("id", id)
       .maybeSingle();
 
     if (projError || !project) {
@@ -45,7 +47,7 @@ export async function GET(
     const { data: membership } = await supabase
       .from("project_members")
       .select("role")
-      .eq("project_id", params.id)
+      .eq("project_id", id)
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -56,7 +58,7 @@ export async function GET(
 
     // Determine who can read messages
     let canRead = false;
-    let query = supabase.from("project_messages").select("*").eq("project_id", params.id);
+    let query = supabase.from("project_messages").select("*").eq("project_id", id);
 
     if (userRole === "client") {
       // Clients can read messages in their project
@@ -95,7 +97,7 @@ export async function GET(
 
 export async function POST(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const supabase = await createSupabaseServerClient();
@@ -103,6 +105,8 @@ export async function POST(
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
+
+    const { id } = await params;
 
     // Get profile
     const { data: profile } = await supabase
@@ -119,7 +123,7 @@ export async function POST(
     const { data: project, error: projError } = await supabase
       .from("projects")
       .select("user_id, status, assigned_developer_id")
-      .eq("id", params.id)
+      .eq("id", id)
       .maybeSingle();
 
     if (projError || !project) {
@@ -130,7 +134,7 @@ export async function POST(
     const { data: membership } = await supabase
       .from("project_members")
       .select("role")
-      .eq("project_id", params.id)
+      .eq("project_id", id)
       .eq("user_id", user.id)
       .maybeSingle();
 
@@ -180,7 +184,7 @@ export async function POST(
     const { data, error } = await supabase
       .from("project_messages")
       .insert({
-        project_id: params.id,
+        project_id: id,
         sender_id: user.id,
         role: userRole,
         content,
@@ -195,7 +199,7 @@ export async function POST(
     try {
       const senderDetail = profile.full_name || "Unknown";
       await supabase.rpc("append_audit_event", {
-        p_project_id: params.id,
+        p_project_id: id,
         p_event_type: "new_message",
         p_title: "New message",
         p_detail: `Message from ${senderDetail}`,
