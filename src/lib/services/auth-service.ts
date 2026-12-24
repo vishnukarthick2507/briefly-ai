@@ -44,7 +44,6 @@ export interface SignUpResult {
 export interface AuthService {
   signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
   signUpWithPassword(input: SignUpInput): Promise<SignUpResult>;
-  signInWithGoogle(nextPath?: string): Promise<AuthUser | null>;
   signOut(): Promise<void>;
   resendVerification(email: string): Promise<string>;
   requestPasswordReset(email: string): Promise<string>;
@@ -159,13 +158,6 @@ const demoAuthService: AuthService = {
     publishUser(user);
     return { user, needsEmailConfirmation: false };
   },
-  async signInWithGoogle() {
-    await wait(450);
-    throw new AuthError(
-      "Google sign-in is not connected in this demo. Use email and password to continue.",
-      "not_configured",
-    );
-  },
   async signOut() {
     await wait(220);
     clearStoredUser();
@@ -276,12 +268,6 @@ const serverAuthService: AuthService = {
     );
     if (!data.needsEmailConfirmation) publishUser(data.user);
     return data;
-  },
-  async signInWithGoogle(nextPath?: string) {
-    const query = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
-    const data = await authFetch<{ url: string }>(`/api/auth/google${query}`);
-    window.location.assign(data.url);
-    return null;
   },
   async signOut() {
     try {
