@@ -15,7 +15,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  *   before any helper loads .env.local.
  */
 
-const hoisted = vi.hoisted(() => ({ client: null as any }));
+const hoisted = vi.hoisted(() => ({ client: null as unknown }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: vi.fn(() => hoisted.client),
@@ -51,7 +51,26 @@ function configureDummyProvider(): void {
   }
 }
 
-type Row = Record<string, any>;
+interface Row {
+  id?: string;
+  user_id?: string | null;
+  project_id?: string | null;
+  type?: string;
+  recipient_email?: string;
+  recipient_name?: string | null;
+  subject?: string;
+  status?: string;
+  provider?: string;
+  provider_message_id?: string | null;
+  attempts?: number;
+  last_error?: string | null;
+  idempotency_key?: string;
+  metadata?: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
+  sent_at?: string | null;
+  [key: string]: unknown;
+}
 
 interface FakeDb {
   profiles: Row[];
@@ -65,12 +84,12 @@ function createFakeDb(profiles: Row[]): FakeDb {
 
 function fakeAdmin(db: FakeDb) {
   function tableQuery(table: keyof Omit<FakeDb, "seq">) {
-    const state: { op: "select" | "insert" | "update"; filters: Array<[string, any]>; payload: any } = {
+    const state: { op: "select" | "insert" | "update"; filters: Array<[string, unknown]>; payload: Row } = {
       op: "select",
       filters: [],
-      payload: null,
+      payload: {},
     };
-    const builder: any = {};
+    const builder: Record<string, unknown> = {};
 
     const execute = () => {
       const rows = db[table];
@@ -109,7 +128,7 @@ function fakeAdmin(db: FakeDb) {
       return { data: matched, error: null };
     };
 
-    builder.select = (_columns?: string) => builder;
+    builder.select = () => builder;
     builder.insert = (payload: Row) => {
       state.op = "insert";
       state.payload = payload;
@@ -120,7 +139,7 @@ function fakeAdmin(db: FakeDb) {
       state.payload = payload;
       return builder;
     };
-    builder.eq = (column: string, value: any) => {
+    builder.eq = (column: string, value: unknown) => {
       state.filters.push([column, value]);
       return builder;
     };
@@ -144,13 +163,13 @@ function fakeAdmin(db: FakeDb) {
         error: row ? null : { message: "no rows" },
       });
     };
-    builder.then = (resolve: any, reject: any) => {
+    builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => {
       // Inserts are terminated with single(); selects/updates can be awaited directly.
       return Promise.resolve(execute()).then(resolve, reject);
     };
     return builder;
   }
-  return { from: (table: string) => tableQuery(table as any) };
+  return { from: (table: string) => tableQuery(table as keyof Omit<FakeDb, "seq">) };
 }
 
 function successResponse(id: string) {
@@ -269,7 +288,7 @@ describe("email notification flow harness (mocked provider and storage)", () => 
         "New project submitted for review: LOCAL_EMAIL_TEST_ Project",
       );
       expect(adminRow.status).toBe("sent");
-      expect(adminRow.metadata.templateData).toMatchObject({
+      expect(adminRow.metadata?.templateData).toMatchObject({
         projectTitle: "LOCAL_EMAIL_TEST_ Project",
         submissionVersion: 1,
       });
@@ -284,7 +303,7 @@ describe("email notification flow harness (mocked provider and storage)", () => 
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(4);
-    for (const call of fetchMock.mock.calls as Array<[string, any]>) {
+    for (const call of fetchMock.mock.calls as Array<[string, { body: string }]>) {
       expect(call[0]).toBe("https://email.invalid.test/send");
       const body = JSON.parse(call[1].body);
       expect(body.to).toHaveLength(1);

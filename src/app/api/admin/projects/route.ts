@@ -4,7 +4,7 @@ import { route, requireUser } from "@/lib/server/api";
 
 export const GET = route(async (request: Request) => {
   const ctx = await requireUser();
-  if (ctx.profile.role !== "developer" && ctx.profile.role !== "admin") {
+  if (ctx.profile.role !== "admin") {
     return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "You do not have permission to do that." } }, { status: 403 });
   }
   const url = new URL(request.url);

@@ -1,7 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+interface MockAdminClient {
+  from: (table: string) => unknown;
+}
+
 const hoisted = vi.hoisted(() => ({
-  client: null as any,
+  client: null as MockAdminClient | null,
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
@@ -11,42 +15,42 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { sendNotification } from "@/lib/email/service";
 import { renderEmailTemplate } from "@/lib/email/templates";
 
-type QueryResult = { data: any; error: { message: string } | null };
+type QueryResult = { data: unknown; error: { message: string } | null };
 
 interface BuilderSpec {
   single?: QueryResult;
   maybeSingle?: QueryResult;
   then?: QueryResult;
-  onInsert?: (payload: any) => void;
-  onUpdate?: (payload: any) => void;
-  onEq?: (column: string, value: any) => void;
+  onInsert?: (payload: Record<string, unknown>) => void;
+  onUpdate?: (payload: Record<string, unknown>) => void;
+  onEq?: (column: string, value: unknown) => void;
 }
 
 function makeBuilder(spec: BuilderSpec = {}) {
-  const builder: any = {};
-  builder.insert = vi.fn((payload: any) => {
+  const builder: Record<string, unknown> = {};
+  builder.insert = vi.fn((payload: Record<string, unknown>) => {
     spec.onInsert?.(payload);
     return builder;
   });
-  builder.update = vi.fn((payload: any) => {
+  builder.update = vi.fn((payload: Record<string, unknown>) => {
     spec.onUpdate?.(payload);
     return builder;
   });
   builder.select = vi.fn(() => builder);
-  builder.eq = vi.fn((column: string, value: any) => {
+  builder.eq = vi.fn((column: string, value: unknown) => {
     spec.onEq?.(column, value);
     return builder;
   });
   builder.single = vi.fn(() => Promise.resolve(spec.single ?? { data: null, error: null }));
   builder.maybeSingle = vi.fn(() => Promise.resolve(spec.maybeSingle ?? { data: null, error: null }));
-  builder.then = (resolve: any, reject: any) =>
+  builder.then = (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
     Promise.resolve(spec.then ?? { data: null, error: null }).then(resolve, reject);
   return builder;
 }
 
-function mockAdmin(builders: any[]) {
+function mockAdmin(builders: unknown[]) {
   const queue = [...builders];
-  const from = vi.fn((_table: string) => {
+  const from = vi.fn(() => {
     const next = queue.shift();
     if (!next) throw new Error("Unexpected extra Supabase query in test");
     return next;
@@ -117,9 +121,9 @@ describe("sendNotification - successful delivery", () => {
   it("stores the record, sends through Resend and marks it sent", async () => {
     configureProvider();
 
-    const inserts: any[] = [];
-    const updates: any[] = [];
-    const eqs: Array<{ column: string; value: any }> = [];
+    const inserts: Record<string, unknown>[] = [];
+    const updates: Record<string, unknown>[] = [];
+    const eqs: Array<{ column: string; value: unknown }> = [];
 
     hoisted.client = mockAdmin([
       makeBuilder({
@@ -173,7 +177,7 @@ describe("sendNotification - successful delivery", () => {
     expect(eqs[0]).toEqual({ column: "id", value: "notif-1" });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, any];
+    const [url, init] = fetchMock.mock.calls[0] as [string, { method: string; headers: Record<string, string>; body: string }];
     expect(url).toBe("https://api.resend.com/emails");
     expect(init.method).toBe("POST");
     expect(init.headers.Authorization).toBe("Bearer test-key");
@@ -186,7 +190,7 @@ describe("sendNotification - successful delivery", () => {
 
   it("normalizes the stored recipient while forwarding the raw input to the provider", async () => {
     configureProvider();
-    const inserts: any[] = [];
+    const inserts: Record<string, unknown>[] = [];
 
     hoisted.client = mockAdmin([
       makeBuilder({
@@ -209,7 +213,7 @@ describe("sendNotification - successful delivery", () => {
       providerMessageId: "msg_norm",
     });
     expect(inserts[0].recipient_email).toBe("owner@example.com");
-    const body = JSON.parse((fetchMock.mock.calls[0] as [string, any])[1].body);
+    const body = JSON.parse((fetchMock.mock.calls[0] as [string, { body: string }])[1].body);
     expect(body.to).toEqual(["  Owner@Example.COM "]);
   });
 
@@ -234,7 +238,7 @@ describe("sendNotification - successful delivery", () => {
 describe("sendNotification - duplicate idempotency keys", () => {
   it("returns duplicate and does not send when the existing record was sent", async () => {
     configureProvider();
-    const updates: any[] = [];
+    const updates: Record<string, unknown>[] = [];
 
     hoisted.client = mockAdmin([
       makeBuilder({
@@ -293,7 +297,7 @@ describe("sendNotification - provider failures", () => {
     configureProvider();
     process.env.EMAIL_MAX_ATTEMPTS = "1";
 
-    const updates: any[] = [];
+    const updates: Record<string, unknown>[] = [];
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     hoisted.client = mockAdmin([
@@ -330,7 +334,7 @@ describe("sendNotification - provider failures", () => {
   });
 
   it("records not_configured and makes no network request when provider credentials are missing", async () => {
-    const updates: any[] = [];
+    const updates: Record<string, unknown>[] = [];
 
     hoisted.client = mockAdmin([
       makeBuilder({
@@ -392,8 +396,8 @@ describe("sendNotification - idempotency", () => {
   it("never sends a second email for the same idempotency key", async () => {
     configureProvider();
 
-    const inserts: any[] = [];
-    const updates: any[] = [];
+    const inserts: Record<string, unknown>[] = [];
+    const updates: Record<string, unknown>[] = [];
     let updateCalls = 0;
 
     hoisted.client = mockAdmin([

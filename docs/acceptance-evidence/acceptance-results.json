@@ -1,0 +1,999 @@
+{
+  "client_signup_form_validation": {
+    "status": "PASS",
+    "detail": "Required field errors shown on empty signup"
+  },
+  "client_registration_profile_saved": {
+    "status": "PASS",
+    "detail": "signup=201 profileFieldsMatch=true",
+    "evidence": {
+      "signupStatus": 201,
+      "signupResponse": null,
+      "session": {
+        "success": true,
+        "data": {
+          "user": {
+            "id": "f289a36c-3e03-489e-8e8c-76073cac1a65",
+            "name": "Acceptance Client A",
+            "email": "accept-client-a-1798044754821-w94oa@example.test",
+            "role": "client"
+          }
+        },
+        "error": null
+      },
+      "profileApi": {
+        "success": true,
+        "data": {
+          "id": "f289a36c-3e03-489e-8e8c-76073cac1a65",
+          "fullName": "Acceptance Client A",
+          "email": "accept-client-a-1798044754821-w94oa@example.test",
+          "phone": "+15550103001",
+          "company": "Acceptance Client Co",
+          "role": "client",
+          "createdAt": "2026-12-23T16:52:41.113271+00:00",
+          "updatedAt": "2026-12-23T16:52:41.113271+00:00"
+        },
+        "error": null
+      },
+      "profileRow": {
+        "id": "f289a36c-3e03-489e-8e8c-76073cac1a65",
+        "full_name": "Acceptance Client A",
+        "email": "accept-client-a-1798044754821-w94oa@example.test",
+        "phone": "+15550103001",
+        "company": "Acceptance Client Co",
+        "role": "client"
+      }
+    }
+  },
+  "client_logout_and_login": {
+    "status": "PASS",
+    "detail": "logout=200 login=200",
+    "evidence": {
+      "logoutStatus": 200,
+      "loginStatus": 200,
+      "afterLogin": {
+        "success": true,
+        "data": {
+          "user": {
+            "id": "f289a36c-3e03-489e-8e8c-76073cac1a65",
+            "name": "Acceptance Client A",
+            "email": "accept-client-a-1798044754821-w94oa@example.test",
+            "role": "client"
+          }
+        },
+        "error": null
+      }
+    }
+  },
+  "client_dashboard_loads": {
+    "status": "PASS",
+    "detail": "Client dashboard loaded with navigation"
+  },
+  "client_create_project_analysis": {
+    "status": "PASS",
+    "detail": "POST /api/projects=201 requirements=5 questions=5",
+    "evidence": {
+      "createStatus": 201,
+      "createBody": {
+        "success": true,
+        "data": {
+          "id": "7356c9dd-d343-4d3b-8470-d296769a4961",
+          "title": "Acceptance Project 1798044754821-w94oa",
+          "description": "An online ordering and delivery application for local restaurants.",
+          "industry": "Hospitality & Food",
+          "initialIdea": "I want to build an online food ordering and delivery application for local restaurants with customer accounts, restaurant menus, card or cash on delivery payments, order status notifications and one city launch.",
+          "status": "clarification_required",
+          "createdAt": "2026-12-23T16:53:03.302386+00:00",
+          "updatedAt": "2026-12-23T16:53:53.394915+00:00",
+          "businessDomain": null,
+          "targetAudience": null,
+          "expectedOutcome": null,
+          "budget": null,
+          "timeline": null,
+          "constraints": null,
+          "analysisContext": {
+            "unknowns": [
+              "Business domain is not provided",
+              "Target audience is not provided",
+              "Expected outcome is not provided",
+              "Budget is not provided",
+              "Timeline is not provided",
+              "Additional constraints are not provided"
+            ],
+            "userRoles": [
+              "Customers",
+              "Local Restaurants"
+            ],
+            "exclusions": [],
+            "outOfScope": [],
+            "targetUsers": [
+              "(not provided)"
+            ],
+            "dependencies": [
+              "Card payment gateway"
+            ],
+            "integrations": [
+              "Card payment gateway"
+            ],
+            "userWorkflows": [
+              "Customer creates an account",
+              "Customer browses restaurant menus",
+              "Customer places an order and selects card or cash on delivery payment",
+              "Customer receives order status notifications"
+            ],
+            "dataRequirements": [
+              "Customer account data",
+              "Restaurant menus",
+              "Order status data"
+            ],
+            "problemStatement": "(not provided)",
+            "businessObjective": "(not provided)",
+            "acceptanceCriteria": [],
+            "technicalConstraints": [
+              "One city launch"
+            ]
+          },
+          "requirements": [
+            {
+              "id": "4f9f13df-7c3d-4821-a89e-c21da5948f63",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "code": "REQ-001",
+              "title": "Customer Accounts",
+              "description": "The application must support customer accounts.",
+              "category": "functional",
+              "status": "confirmed",
+              "evidence": "customer accounts",
+              "sourceType": "initial_input",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 1,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "code": "REQ-002",
+              "title": "Restaurant Menus",
+              "description": "The application must display restaurant menus.",
+              "category": "functional",
+              "status": "confirmed",
+              "evidence": "restaurant menus",
+              "sourceType": "initial_input",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 1,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "0f968405-3f03-4951-972f-5fb6d0ec3f68",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "code": "REQ-003",
+              "title": "Card or Cash on Delivery Payments",
+              "description": "The application must support card or cash on delivery payments.",
+              "category": "functional",
+              "status": "confirmed",
+              "evidence": "card or cash on delivery payments",
+              "sourceType": "initial_input",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 1,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "c369b8a0-488b-4df8-853f-f182faac2b81",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "code": "REQ-004",
+              "title": "Order Status Notifications",
+              "description": "The application must provide order status notifications.",
+              "category": "functional",
+              "status": "confirmed",
+              "evidence": "order status notifications",
+              "sourceType": "initial_input",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 1,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "5946a6eb-b518-449e-8f7f-a1941fe2b4ca",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "code": "REQ-005",
+              "title": "One City Launch",
+              "description": "The application launch must be restricted to one city.",
+              "category": "constraint",
+              "status": "confirmed",
+              "evidence": "one city launch",
+              "sourceType": "initial_input",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 1,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            }
+          ],
+          "questions": [
+            {
+              "id": "31205603-5826-4c95-bdd2-21daf90f10ae",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "requirementId": null,
+              "question": "How will deliveries be fulfilled for the platform?",
+              "reason": "Without defining the delivery model, core workflows like courier assignment, delivery fee calculation, and delivery tracking cannot be designed or built.",
+              "priority": "high",
+              "answerType": "single_choice",
+              "options": [
+                "In-house restaurant drivers",
+                "Third-party delivery service integration",
+                "Platform-managed courier network",
+                "Pickup only"
+              ],
+              "status": "open",
+              "answer": null,
+              "answerStatus": null,
+              "validationStatus": null,
+              "validationNotes": null,
+              "answeredAt": null,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "9f957e3e-a927-4648-a12b-aabbad898527",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "requirementId": "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+              "question": "Will restaurants have a dedicated dashboard or merchant portal to manage menus and process orders?",
+              "reason": "Restaurants will not be able to manage incoming orders or update menus without a dedicated interface.",
+              "priority": "high",
+              "answerType": "boolean",
+              "options": [],
+              "status": "open",
+              "answer": null,
+              "answerStatus": null,
+              "validationStatus": null,
+              "validationNotes": null,
+              "answeredAt": null,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "06323b61-9a4f-4517-9d58-64eba2e229b9",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "requirementId": "c369b8a0-488b-4df8-853f-f182faac2b81",
+              "question": "Which channels should be used for order status notifications?",
+              "reason": "Unclear technical requirements for integrating third-party messaging or push notification services.",
+              "priority": "medium",
+              "answerType": "multi_choice",
+              "options": [
+                "Push notifications",
+                "SMS",
+                "Email",
+                "In-app notifications"
+              ],
+              "status": "open",
+              "answer": null,
+              "answerStatus": null,
+              "validationStatus": null,
+              "validationNotes": null,
+              "answeredAt": null,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "b0b6adeb-0baa-4004-a7fa-5e2bfb5100cc",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "requirementId": "0f968405-3f03-4951-972f-5fb6d0ec3f68",
+              "question": "Which payment gateway or processor do you prefer for card payments?",
+              "reason": "Card payment integration scope cannot be accurately estimated or implemented without knowing the preferred provider or integration method.",
+              "priority": "medium",
+              "answerType": "text",
+              "options": [],
+              "status": "open",
+              "answer": null,
+              "answerStatus": null,
+              "validationStatus": null,
+              "validationNotes": null,
+              "answeredAt": null,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            },
+            {
+              "id": "81762338-7e47-4838-805c-bf177fbf1245",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "requirementId": "5946a6eb-b518-449e-8f7f-a1941fe2b4ca",
+              "question": "What is the specific target city for the initial launch?",
+              "reason": "Geofencing, local tax rules, and initial restaurant onboarding parameters cannot be localized without the city name.",
+              "priority": "low",
+              "answerType": "text",
+              "options": [],
+              "status": "open",
+              "answer": null,
+              "answerStatus": null,
+              "validationStatus": null,
+              "validationNotes": null,
+              "answeredAt": null,
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+            }
+          ],
+          "gaps": [
+            {
+              "id": "baf57ca3-68fe-4192-a8b9-0ed2c4af3656",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "kind": "missing_information",
+              "title": "Specific Target City Definition",
+              "description": "The launch is restricted to one city, but the specific city or geographic boundaries have not been named.",
+              "severity": "low",
+              "impact": "Geofencing, local tax rules, and initial restaurant onboarding parameters cannot be localized.",
+              "resolution": "Identify the target city for the initial launch.",
+              "requirementIds": [
+                "5946a6eb-b518-449e-8f7f-a1941fe2b4ca"
+              ],
+              "status": "open"
+            },
+            {
+              "id": "492af949-3375-4a0e-b507-99edef7c7fec",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "kind": "missing_information",
+              "title": "Delivery Management and Logistics",
+              "description": "The client requested a delivery application for local restaurants, but did not specify how deliveries are managed (e.g., in-house restaurant drivers, third-party delivery service, or an integrated courier network).",
+              "severity": "high",
+              "impact": "Without defining the delivery model, core workflows like courier assignment, delivery fee calculation, and delivery tracking cannot be designed or built.",
+              "resolution": "Clarify how deliveries will be fulfilled for the platform.",
+              "requirementIds": [],
+              "status": "open"
+            },
+            {
+              "id": "5cf2469c-a1e0-4ec5-b7ab-d28aa044c3dd",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "kind": "missing_information",
+              "title": "Restaurant Management Interface",
+              "description": "The system mentions restaurant menus and ordering, but there is no mention of a dashboard or interface for restaurants to receive, accept, reject, or update order statuses.",
+              "severity": "high",
+              "impact": "Restaurants will not be able to manage incoming orders or update menus without a dedicated interface.",
+              "resolution": "Define whether restaurants will have a merchant portal or dashboard to manage menus and process orders.",
+              "requirementIds": [
+                "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+                "c369b8a0-488b-4df8-853f-f182faac2b81"
+              ],
+              "status": "open"
+            },
+            {
+              "id": "b197c9d2-172a-40ee-8d76-c610d02560b1",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "kind": "missing_information",
+              "title": "Notification Channels",
+              "description": "Order status notifications are requested, but the specific channels (e.g., SMS, push notifications, email) are not defined.",
+              "severity": "medium",
+              "impact": "Unclear technical requirements for integrating third-party messaging or push notification services.",
+              "resolution": "Specify the required notification channels for order status updates.",
+              "requirementIds": [
+                "c369b8a0-488b-4df8-853f-f182faac2b81"
+              ],
+              "status": "open"
+            },
+            {
+              "id": "f348e543-73ba-49c4-a746-b6766a00744d",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "kind": "missing_information",
+              "title": "Payment Gateway Details",
+              "description": "Card payments are specified, but no specific payment gateway, processor, or compliance requirements (such as PCI-DSS) are provided.",
+              "severity": "medium",
+              "impact": "Card payment integration scope cannot be accurately estimated or implemented without knowing the preferred provider or integration method.",
+              "resolution": "Identify the preferred card payment gateway or processor.",
+              "requirementIds": [
+                "0f968405-3f03-4951-972f-5fb6d0ec3f68"
+              ],
+              "status": "open"
+            }
+          ],
+          "briefs": [],
+          "activity": [
+            {
+              "id": "e615d98d-2f19-49a8-b0e6-2551f02bfbdb",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "type": "status_changed",
+              "title": "Project status changed",
+              "detail": "analyzing → clarification_required",
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "actorName": null
+            },
+            {
+              "id": "b1654de0-08dd-468b-9248-739fc7fd146c",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "type": "analysis_completed",
+              "title": "Analysis completed",
+              "detail": "5 requirements extracted. 5 clarification questions generated.",
+              "createdAt": "2026-12-23T16:53:53.394915+00:00",
+              "actorName": null
+            },
+            {
+              "id": "ac9bfcfc-17bd-482d-ab84-51c76d441841",
+              "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+              "type": "status_changed",
+              "title": "Project status changed",
+              "detail": "draft → analyzing",
+              "createdAt": "2026-12-23T16:53:03.359365+00:00",
+              "actorName": null
+            }
+          ],
+          "submittedAt": null,
+          "submittedBriefVersion": null,
+          "submission": null,
+          "clarifications": [],
+          "assignedDeveloperId": null,
+          "assignedDeveloperName": null,
+          "ownerName": null,
+          "ownerEmail": null
+        },
+        "error": null
+      },
+      "projectApiStatus": 200
+    }
+  },
+  "client_project_persists_after_refresh": {
+    "status": "PASS",
+    "detail": "Project title and data persist after a full page refresh"
+  },
+  "client_conversation_submit": {
+    "status": "PASS",
+    "detail": "Conversation POST /answer=200",
+    "evidence": {
+      "answerStatus": 200,
+      "answerBody": {
+        "success": true,
+        "data": {
+          "project": {
+            "id": "7356c9dd-d343-4d3b-8470-d296769a4961",
+            "title": "Acceptance Project 1798044754821-w94oa",
+            "description": "An online ordering and delivery application for local restaurants.",
+            "industry": "Hospitality & Food",
+            "initialIdea": "I want to build an online food ordering and delivery application for local restaurants with customer accounts, restaurant menus, card or cash on delivery payments, order status notifications and one city launch.",
+            "status": "clarification_required",
+            "createdAt": "2026-12-23T16:53:03.302386+00:00",
+            "updatedAt": "2026-12-23T16:53:53.394915+00:00",
+            "businessDomain": null,
+            "targetAudience": null,
+            "expectedOutcome": null,
+            "budget": null,
+            "timeline": null,
+            "constraints": null,
+            "analysisContext": {
+              "unknowns": [
+                "Business domain is not provided",
+                "Target audience is not provided",
+                "Expected outcome is not provided",
+                "Budget is not provided",
+                "Timeline is not provided",
+                "Additional constraints are not provided"
+              ],
+              "userRoles": [
+                "Customers",
+                "Local Restaurants"
+              ],
+              "exclusions": [],
+              "outOfScope": [],
+              "targetUsers": [
+                "(not provided)"
+              ],
+              "dependencies": [
+                "Card payment gateway"
+              ],
+              "integrations": [
+                "Card payment gateway"
+              ],
+              "userWorkflows": [
+                "Customer creates an account",
+                "Customer browses restaurant menus",
+                "Customer places an order and selects card or cash on delivery payment",
+                "Customer receives order status notifications"
+              ],
+              "dataRequirements": [
+                "Customer account data",
+                "Restaurant menus",
+                "Order status data"
+              ],
+              "problemStatement": "(not provided)",
+              "businessObjective": "(not provided)",
+              "acceptanceCriteria": [],
+              "technicalConstraints": [
+                "One city launch"
+              ]
+            },
+            "requirements": [
+              {
+                "id": "4f9f13df-7c3d-4821-a89e-c21da5948f63",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "code": "REQ-001",
+                "title": "Customer Accounts",
+                "description": "The application must support customer accounts.",
+                "category": "functional",
+                "status": "confirmed",
+                "evidence": "customer accounts",
+                "sourceType": "initial_input",
+                "approvalStatus": "pending",
+                "priority": "high",
+                "confidence": 1,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "code": "REQ-002",
+                "title": "Restaurant Menus",
+                "description": "The application must display restaurant menus.",
+                "category": "functional",
+                "status": "confirmed",
+                "evidence": "restaurant menus",
+                "sourceType": "initial_input",
+                "approvalStatus": "pending",
+                "priority": "high",
+                "confidence": 1,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "0f968405-3f03-4951-972f-5fb6d0ec3f68",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "code": "REQ-003",
+                "title": "Card or Cash on Delivery Payments",
+                "description": "The application must support card or cash on delivery payments.",
+                "category": "functional",
+                "status": "confirmed",
+                "evidence": "card or cash on delivery payments",
+                "sourceType": "initial_input",
+                "approvalStatus": "pending",
+                "priority": "high",
+                "confidence": 1,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "c369b8a0-488b-4df8-853f-f182faac2b81",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "code": "REQ-004",
+                "title": "Order Status Notifications",
+                "description": "The application must provide order status notifications.",
+                "category": "functional",
+                "status": "confirmed",
+                "evidence": "order status notifications",
+                "sourceType": "initial_input",
+                "approvalStatus": "pending",
+                "priority": "high",
+                "confidence": 1,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "5946a6eb-b518-449e-8f7f-a1941fe2b4ca",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "code": "REQ-005",
+                "title": "One City Launch",
+                "description": "The application launch must be restricted to one city.",
+                "category": "constraint",
+                "status": "confirmed",
+                "evidence": "one city launch",
+                "sourceType": "initial_input",
+                "approvalStatus": "pending",
+                "priority": "high",
+                "confidence": 1,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              }
+            ],
+            "questions": [
+              {
+                "id": "31205603-5826-4c95-bdd2-21daf90f10ae",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": null,
+                "question": "How will deliveries be fulfilled for the platform?",
+                "reason": "Without defining the delivery model, core workflows like courier assignment, delivery fee calculation, and delivery tracking cannot be designed or built.",
+                "priority": "high",
+                "answerType": "single_choice",
+                "options": [
+                  "In-house restaurant drivers",
+                  "Third-party delivery service integration",
+                  "Platform-managed courier network",
+                  "Pickup only"
+                ],
+                "status": "open",
+                "answer": "Customers pay by card or cash on delivery. Restaurants manage their own menus and orders. Launch in one city with email and password login.",
+                "answerStatus": "answered",
+                "validationStatus": "needs_clarification",
+                "validationNotes": "The client's answer discusses payments, restaurant management, launch scope, and login methods, but does not address how deliveries are fulfilled.",
+                "answeredAt": "2026-12-23T16:54:17.558424+00:00",
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:54:17.558424+00:00"
+              },
+              {
+                "id": "9f957e3e-a927-4648-a12b-aabbad898527",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+                "question": "Will restaurants have a dedicated dashboard or merchant portal to manage menus and process orders?",
+                "reason": "Restaurants will not be able to manage incoming orders or update menus without a dedicated interface.",
+                "priority": "high",
+                "answerType": "boolean",
+                "options": [],
+                "status": "open",
+                "answer": null,
+                "answerStatus": null,
+                "validationStatus": null,
+                "validationNotes": null,
+                "answeredAt": null,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "06323b61-9a4f-4517-9d58-64eba2e229b9",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": "c369b8a0-488b-4df8-853f-f182faac2b81",
+                "question": "Which channels should be used for order status notifications?",
+                "reason": "Unclear technical requirements for integrating third-party messaging or push notification services.",
+                "priority": "medium",
+                "answerType": "multi_choice",
+                "options": [
+                  "Push notifications",
+                  "SMS",
+                  "Email",
+                  "In-app notifications"
+                ],
+                "status": "open",
+                "answer": null,
+                "answerStatus": null,
+                "validationStatus": null,
+                "validationNotes": null,
+                "answeredAt": null,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "b0b6adeb-0baa-4004-a7fa-5e2bfb5100cc",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": "0f968405-3f03-4951-972f-5fb6d0ec3f68",
+                "question": "Which payment gateway or processor do you prefer for card payments?",
+                "reason": "Card payment integration scope cannot be accurately estimated or implemented without knowing the preferred provider or integration method.",
+                "priority": "medium",
+                "answerType": "text",
+                "options": [],
+                "status": "open",
+                "answer": null,
+                "answerStatus": null,
+                "validationStatus": null,
+                "validationNotes": null,
+                "answeredAt": null,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "81762338-7e47-4838-805c-bf177fbf1245",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": "5946a6eb-b518-449e-8f7f-a1941fe2b4ca",
+                "question": "What is the specific target city for the initial launch?",
+                "reason": "Geofencing, local tax rules, and initial restaurant onboarding parameters cannot be localized without the city name.",
+                "priority": "low",
+                "answerType": "text",
+                "options": [],
+                "status": "open",
+                "answer": null,
+                "answerStatus": null,
+                "validationStatus": null,
+                "validationNotes": null,
+                "answeredAt": null,
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+              },
+              {
+                "id": "46f17a41-5407-4690-a323-caa426001277",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "requirementId": null,
+                "question": "How will deliveries be fulfilled for the platform? Will restaurants handle their own deliveries or will third-party couriers be used?",
+                "reason": "The previous answer addressed payments, restaurant management, and launch scope, but did not specify the delivery fulfillment method.",
+                "priority": "high",
+                "answerType": "text",
+                "options": [],
+                "status": "open",
+                "answer": null,
+                "answerStatus": null,
+                "validationStatus": null,
+                "validationNotes": null,
+                "answeredAt": null,
+                "createdAt": "2026-12-23T16:54:17.558424+00:00",
+                "updatedAt": "2026-12-23T16:54:17.558424+00:00"
+              }
+            ],
+            "gaps": [
+              {
+                "id": "baf57ca3-68fe-4192-a8b9-0ed2c4af3656",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "kind": "missing_information",
+                "title": "Specific Target City Definition",
+                "description": "The launch is restricted to one city, but the specific city or geographic boundaries have not been named.",
+                "severity": "low",
+                "impact": "Geofencing, local tax rules, and initial restaurant onboarding parameters cannot be localized.",
+                "resolution": "Identify the target city for the initial launch.",
+                "requirementIds": [
+                  "5946a6eb-b518-449e-8f7f-a1941fe2b4ca"
+                ],
+                "status": "open"
+              },
+              {
+                "id": "492af949-3375-4a0e-b507-99edef7c7fec",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "kind": "missing_information",
+                "title": "Delivery Management and Logistics",
+                "description": "The client requested a delivery application for local restaurants, but did not specify how deliveries are managed (e.g., in-house restaurant drivers, third-party delivery service, or an integrated courier network).",
+                "severity": "high",
+                "impact": "Without defining the delivery model, core workflows like courier assignment, delivery fee calculation, and delivery tracking cannot be designed or built.",
+                "resolution": "Clarify how deliveries will be fulfilled for the platform.",
+                "requirementIds": [],
+                "status": "open"
+              },
+              {
+                "id": "5cf2469c-a1e0-4ec5-b7ab-d28aa044c3dd",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "kind": "missing_information",
+                "title": "Restaurant Management Interface",
+                "description": "The system mentions restaurant menus and ordering, but there is no mention of a dashboard or interface for restaurants to receive, accept, reject, or update order statuses.",
+                "severity": "high",
+                "impact": "Restaurants will not be able to manage incoming orders or update menus without a dedicated interface.",
+                "resolution": "Define whether restaurants will have a merchant portal or dashboard to manage menus and process orders.",
+                "requirementIds": [
+                  "3b3603cb-fd82-4ff7-8cfa-aaadf0da3706",
+                  "c369b8a0-488b-4df8-853f-f182faac2b81"
+                ],
+                "status": "open"
+              },
+              {
+                "id": "b197c9d2-172a-40ee-8d76-c610d02560b1",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "kind": "missing_information",
+                "title": "Notification Channels",
+                "description": "Order status notifications are requested, but the specific channels (e.g., SMS, push notifications, email) are not defined.",
+                "severity": "medium",
+                "impact": "Unclear technical requirements for integrating third-party messaging or push notification services.",
+                "resolution": "Specify the required notification channels for order status updates.",
+                "requirementIds": [
+                  "c369b8a0-488b-4df8-853f-f182faac2b81"
+                ],
+                "status": "open"
+              },
+              {
+                "id": "f348e543-73ba-49c4-a746-b6766a00744d",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "kind": "missing_information",
+                "title": "Payment Gateway Details",
+                "description": "Card payments are specified, but no specific payment gateway, processor, or compliance requirements (such as PCI-DSS) are provided.",
+                "severity": "medium",
+                "impact": "Card payment integration scope cannot be accurately estimated or implemented without knowing the preferred provider or integration method.",
+                "resolution": "Identify the preferred card payment gateway or processor.",
+                "requirementIds": [
+                  "0f968405-3f03-4951-972f-5fb6d0ec3f68"
+                ],
+                "status": "open"
+              }
+            ],
+            "briefs": [],
+            "activity": [
+              {
+                "id": "b37ea137-9049-4043-ab12-3677d39e1646",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "type": "answer_submitted",
+                "title": "Answer validated",
+                "detail": "Validation: needs_clarification.",
+                "createdAt": "2026-12-23T16:54:17.558424+00:00",
+                "actorName": "Acceptance Client A"
+              },
+              {
+                "id": "e615d98d-2f19-49a8-b0e6-2551f02bfbdb",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "type": "status_changed",
+                "title": "Project status changed",
+                "detail": "analyzing → clarification_required",
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "actorName": "Acceptance Client A"
+              },
+              {
+                "id": "b1654de0-08dd-468b-9248-739fc7fd146c",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "type": "analysis_completed",
+                "title": "Analysis completed",
+                "detail": "5 requirements extracted. 5 clarification questions generated.",
+                "createdAt": "2026-12-23T16:53:53.394915+00:00",
+                "actorName": "Acceptance Client A"
+              },
+              {
+                "id": "ac9bfcfc-17bd-482d-ab84-51c76d441841",
+                "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+                "type": "status_changed",
+                "title": "Project status changed",
+                "detail": "draft → analyzing",
+                "createdAt": "2026-12-23T16:53:03.359365+00:00",
+                "actorName": "Acceptance Client A"
+              }
+            ],
+            "submittedAt": null,
+            "submittedBriefVersion": null,
+            "submission": null,
+            "clarifications": [],
+            "assignedDeveloperId": null,
+            "assignedDeveloperName": null,
+            "ownerName": "Acceptance Client A",
+            "ownerEmail": null
+          },
+          "plan": {
+            "validationStatus": "needs_clarification",
+            "interpretation": "The client answered the delivery fulfillment question by stating that customers pay by card or cash on delivery, restaurants manage their own menus and orders, and the platform will launch in one city with email and password login. However, the client did not explicitly answer how deliveries themselves are fulfilled.",
+            "validationNotes": "The client's answer discusses payments, restaurant management, launch scope, and login methods, but does not address how deliveries are fulfilled.",
+            "contradictions": [],
+            "updates": [],
+            "blockedUpdates": [],
+            "newRequirements": [],
+            "followUpQuestion": {
+              "question": "How will deliveries be fulfilled for the platform? Will restaurants handle their own deliveries or will third-party couriers be used?",
+              "reason": "The previous answer addressed payments, restaurant management, and launch scope, but did not specify the delivery fulfillment method.",
+              "priority": "high",
+              "answerType": "text",
+              "options": []
+            }
+          },
+          "applied": {
+            "answerId": "f6a63f95-065b-46d2-be5a-c75f85d5fb7e",
+            "followUpQuestionId": "46f17a41-5407-4690-a323-caa426001277",
+            "newRequirementCodes": []
+          }
+        },
+        "error": null
+      },
+      "pageErrors": [],
+      "firstOpenQuestion": {
+        "id": "31205603-5826-4c95-bdd2-21daf90f10ae",
+        "projectId": "7356c9dd-d343-4d3b-8470-d296769a4961",
+        "requirementId": null,
+        "question": "How will deliveries be fulfilled for the platform?",
+        "reason": "Without defining the delivery model, core workflows like courier assignment, delivery fee calculation, and delivery tracking cannot be designed or built.",
+        "priority": "high",
+        "answerType": "single_choice",
+        "options": [
+          "In-house restaurant drivers",
+          "Third-party delivery service integration",
+          "Platform-managed courier network",
+          "Pickup only"
+        ],
+        "status": "open",
+        "answer": null,
+        "answerStatus": null,
+        "validationStatus": null,
+        "validationNotes": null,
+        "answeredAt": null,
+        "createdAt": "2026-12-23T16:53:53.394915+00:00",
+        "updatedAt": "2026-12-23T16:53:53.394915+00:00"
+      }
+    }
+  },
+  "client_vague_answer_clarification": {
+    "status": "PASS",
+    "detail": "POST /answer=200 validationStatus=needs_clarification questionStatusAfter=open followUp=true",
+    "evidence": {
+      "status": 200,
+      "plan": {
+        "validationStatus": "needs_clarification",
+        "interpretation": "The client is unsure and has no preference for a specific payment gateway or processor ('It depends. Not sure, whatever works.').",
+        "validationNotes": "The client's answer is too vague to determine a specific payment gateway, though they previously mentioned supporting card or cash on delivery payments in REQ-003.",
+        "contradictions": [],
+        "updates": [],
+        "blockedUpdates": [],
+        "newRequirements": [],
+        "followUpQuestion": {
+          "question": "Since you are unsure of the specific payment gateway, would you like us to recommend a standard option like Stripe or PayPal for card payments?",
+          "reason": "The client answered 'It depends. Not sure, whatever works.' which does not specify a preferred payment gateway.",
+          "priority": "medium",
+          "answerType": "text",
+          "options": []
+        }
+      },
+      "followUp": {
+        "question": "Since you are unsure of the specific payment gateway, would you like us to recommend a standard option like Stripe or PayPal for card payments?",
+        "reason": "The client answered 'It depends. Not sure, whatever works.' which does not specify a preferred payment gateway.",
+        "priority": "medium",
+        "answerType": "text",
+        "options": []
+      },
+      "questionStatusAfter": "open"
+    }
+  },
+  "client_complete_questions": {
+    "status": "FAIL",
+    "detail": "locator.click: Test ended.\nBrowser logs:\n\n<launching> C:\\Users\\Admin\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1260\\chrome-headless-shell-win64\\chrome-headless-shell.exe --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessary"
+  },
+  "client_conversation_history_restored": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_review_requirements": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_generate_brief": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_brief_contains_requirements": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_pdf_download": {
+    "status": "FAIL",
+    "detail": "page.evaluate: Target page, context or browser has been closed"
+  },
+  "client_submit_for_review": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_submitted_status_visible": {
+    "status": "FAIL",
+    "detail": "page.goto: Target page, context or browser has been closed"
+  },
+  "client_api_calls_captured": {
+    "status": "INFO",
+    "detail": "11 mutating API responses captured",
+    "evidence": [
+      {
+        "method": "POST",
+        "path": "/api/auth/signup",
+        "status": 201
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/logout",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/auth/login",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects",
+        "status": 201
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      },
+      {
+        "method": "POST",
+        "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+        "status": 200
+      }
+    ]
+  }
+}

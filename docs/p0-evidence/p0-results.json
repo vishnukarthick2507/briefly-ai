@@ -1,0 +1,265 @@
+{
+  "adminLogin": {
+    "unauthUrl": "http://127.0.0.1:3100/admin/login?next=%2Fadmin",
+    "directStatus": 200,
+    "loginStatus": 200,
+    "finalUrl": "http://127.0.0.1:3100/admin",
+    "adminClientsApi": 200
+  },
+  "adminPdf": {
+    "a": 200,
+    "b": 200,
+    "bytes": 2311
+  },
+  "adminLogout": {
+    "status": 200,
+    "afterLogoutApi": 401,
+    "finalUrl": "http://127.0.0.1:3100/admin/login?next=%2Fadmin"
+  },
+  "nonAdmin": {
+    "redirectedTo": "http://127.0.0.1:3100/dashboard",
+    "adminApiStatus": 403
+  },
+  "conversation": {
+    "answerStatus": 200,
+    "answerBody": {
+      "success": true,
+      "data": {
+        "project": {
+          "id": "f382850b-a454-45c2-aca4-29195795a07e",
+          "title": "P0 Regression Project A 1798051690072-6tekp",
+          "description": "Synthetic project used only for local P0 regression checks.",
+          "industry": "SaaS & Technology",
+          "initialIdea": "I want to build a synthetic ordering portal for local P0 regression testing.",
+          "status": "awaiting_client_review",
+          "createdAt": "2026-12-23T18:48:10.67796+00:00",
+          "updatedAt": "2026-12-23T18:48:10.67796+00:00",
+          "businessDomain": null,
+          "targetAudience": null,
+          "expectedOutcome": null,
+          "budget": null,
+          "timeline": null,
+          "constraints": null,
+          "requirements": [
+            {
+              "id": "3bbe8cfb-0ed7-464c-8549-6170a4f13b03",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "code": "REQ-002",
+              "title": "Initial launch city",
+              "description": "Launch in Seattle first, then expand to Portland next year.",
+              "category": "business",
+              "status": "confirmed",
+              "evidence": "Launch in Seattle first, then expand to Portland next year.",
+              "sourceType": "client_answer",
+              "approvalStatus": "pending",
+              "priority": "high",
+              "confidence": 0.8,
+              "createdAt": "2026-12-23T18:48:50.378774+00:00",
+              "updatedAt": "2026-12-23T18:48:50.378774+00:00"
+            },
+            {
+              "id": "48c80b20-973d-4877-a706-8125210aaa80",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "code": "REQ-A01",
+              "title": "Online ordering",
+              "description": "Customers can place orders online.",
+              "category": "functional",
+              "status": "confirmed",
+              "evidence": "Synthetic client input",
+              "sourceType": "initial_input",
+              "approvalStatus": "approved",
+              "priority": "high",
+              "confidence": null,
+              "createdAt": "2026-12-23T18:48:10.713332+00:00",
+              "updatedAt": "2026-12-23T18:48:10.713332+00:00"
+            }
+          ],
+          "questions": [
+            {
+              "id": "0106659c-151e-4c5a-ad7a-f5e02e381061",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "requirementId": "48c80b20-973d-4877-a706-8125210aaa80",
+              "question": "What payment methods should be supported?",
+              "reason": "Payment scope must be confirmed.",
+              "priority": "high",
+              "answerType": "text",
+              "options": [],
+              "status": "answered",
+              "answer": "Card and cash on delivery.",
+              "answerStatus": "answered",
+              "validationStatus": "accepted",
+              "validationNotes": "Saved synthetic answer",
+              "answeredAt": "2026-12-23T18:48:10.791+00:00",
+              "createdAt": "2026-12-23T18:48:10.797447+00:00",
+              "updatedAt": "2026-12-23T18:48:10.797447+00:00"
+            },
+            {
+              "id": "24f59a9f-1653-4cdf-aa2d-748d36826b46",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "requirementId": "48c80b20-973d-4877-a706-8125210aaa80",
+              "question": "Which city launches first?",
+              "reason": "Launch scope must be confirmed.",
+              "priority": "high",
+              "answerType": "text",
+              "options": [],
+              "status": "answered",
+              "answer": "Launch in Seattle first, then expand to Portland next year.",
+              "answerStatus": "answered",
+              "validationStatus": "accepted",
+              "validationNotes": "The answer clearly specifies the launch city and future expansion without conflicting with approved requirements.",
+              "answeredAt": "2026-12-23T18:48:50.378774+00:00",
+              "createdAt": "2026-12-23T18:48:10.828993+00:00",
+              "updatedAt": "2026-12-23T18:48:50.378774+00:00"
+            }
+          ],
+          "gaps": [],
+          "briefs": [
+            {
+              "id": "2c94ac16-5e27-4913-9d1e-4adcf1ca1cf4",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "version": 1,
+              "content": {
+                "risks": [],
+                "scope": [
+                  "Online ordering"
+                ],
+                "outOfScope": [
+                  "Native mobile applications"
+                ],
+                "assumptions": [],
+                "targetUsers": [
+                  "Customers",
+                  "Restaurant staff"
+                ],
+                "dependencies": [
+                  "Payment provider"
+                ],
+                "executiveSummary": "Synthetic P0 regression brief for REQ-A01.",
+                "problemStatement": "Orders are currently taken by phone only.",
+                "businessObjective": "Enable online ordering for local customers.",
+                "acceptanceCriteria": [
+                  "Orders appear in the staff dashboard"
+                ],
+                "unresolvedQuestions": [],
+                "technicalConstraints": [
+                  "Web application"
+                ],
+                "functionalRequirements": [
+                  {
+                    "id": "48c80b20-973d-4877-a706-8125210aaa80",
+                    "code": "REQ-A01",
+                    "title": "Online ordering",
+                    "status": "confirmed",
+                    "category": "functional",
+                    "evidence": "Synthetic client input",
+                    "priority": "high",
+                    "sourceType": "initial_input",
+                    "description": "Customers can place orders online.",
+                    "approvalStatus": "approved"
+                  }
+                ],
+                "nonFunctionalRequirements": []
+              },
+              "auditStatus": "pass",
+              "audit": {
+                "checkedAt": "2026-12-23T18:48:10.791Z",
+                "missingSections": [],
+                "recommendations": [],
+                "pendingApprovals": 0,
+                "unsupportedClaims": [],
+                "unresolvedQuestions": 0,
+                "unapprovedAssumptions": 0,
+                "unresolvedHighPriorityQuestions": 0
+              },
+              "createdAt": "2026-12-23T18:48:10.841529+00:00",
+              "createdBy": "6a43fe43-f7d4-4506-b74e-44d35cbef9c7"
+            }
+          ],
+          "activity": [
+            {
+              "id": "5c5b7b63-29f6-413d-9c38-a7aaf55e033f",
+              "projectId": "f382850b-a454-45c2-aca4-29195795a07e",
+              "type": "answer_submitted",
+              "title": "Answer validated",
+              "detail": "Client answer accepted.",
+              "createdAt": "2026-12-23T18:48:50.378774+00:00",
+              "actorName": "P0 Client A"
+            }
+          ],
+          "submittedAt": null,
+          "submittedBriefVersion": null,
+          "submission": null,
+          "clarifications": [],
+          "assignedDeveloperId": null,
+          "assignedDeveloperName": null,
+          "ownerName": "P0 Client A",
+          "ownerEmail": null
+        },
+        "plan": {
+          "validationStatus": "accepted",
+          "interpretation": "The client states that Seattle is the first launch city, followed by Portland next year.",
+          "validationNotes": "The answer clearly specifies the launch city and future expansion without conflicting with approved requirements.",
+          "contradictions": [],
+          "updates": [],
+          "blockedUpdates": [],
+          "newRequirements": [
+            {
+              "title": "Initial launch city",
+              "description": "Launch in Seattle first, then expand to Portland next year.",
+              "category": "business",
+              "priority": "high",
+              "evidence": "Launch in Seattle first, then expand to Portland next year.",
+              "sourceType": "client_answer",
+              "status": "confirmed",
+              "confidence": 0.8,
+              "approvalStatus": "pending"
+            }
+          ],
+          "followUpQuestion": null
+        },
+        "applied": {
+          "answerId": "9b462d46-d51c-4144-acb4-785720d6d0fa",
+          "followUpQuestionId": null,
+          "newRequirementCodes": [
+            "REQ-002"
+          ]
+        }
+      },
+      "error": null
+    },
+    "pageErrors": [],
+    "restoredAfterReload": true,
+    "projectStatus": "awaiting_client_review"
+  },
+  "pdf": {
+    "ownA": 200,
+    "ownABytes": 2311,
+    "crossAtoB": 404,
+    "ownB": 200,
+    "crossBtoA": 404,
+    "developer": 404,
+    "anon": 401,
+    "uiDownloadStatus": 200,
+    "uiBytes": 2311,
+    "internalNoteExcluded": true
+  },
+  "adminWorkflow": {
+    "projectCId": "f3f6598d-3645-4c1d-947b-f8b28efd4c3d",
+    "assignedDeveloperId": "2a81bb8f-f207-4d3f-b099-6343a4f3854b",
+    "status": "in_development",
+    "clientDetailRendered": true,
+    "clientVisibleStatus": "In development"
+  },
+  "timestamp": "2026-12-23T18:50:02.375Z",
+  "accounts": {
+    "adminId": "d2ab7a7f-ec57-4ea0-aed5-35b5fc9c5435",
+    "developerId": "2a81bb8f-f207-4d3f-b099-6343a4f3854b",
+    "clientAId": "6a43fe43-f7d4-4506-b74e-44d35cbef9c7",
+    "clientBId": "7b73fc90-63f7-49c4-9f01-86bbdb3ca9e4"
+  },
+  "projects": {
+    "projectAId": "f382850b-a454-45c2-aca4-29195795a07e",
+    "projectBId": "2a03d43c-4b05-4025-bdb2-0e56d30ca8e9",
+    "projectCId": "f3f6598d-3645-4c1d-947b-f8b28efd4c3d"
+  }
+}

@@ -6,12 +6,16 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
+  company?: string;
   role?: UserRole;
 }
 
 export interface SignUpInput {
   name: string;
   email: string;
+  phone?: string;
+  company?: string;
   password: string;
 }
 
@@ -147,6 +151,8 @@ const demoAuthService: AuthService = {
       id: `demo-${input.email.trim().toLowerCase()}`,
       name: input.name.trim(),
       email: input.email.trim().toLowerCase(),
+      phone: input.phone?.trim() || "",
+      company: input.company?.trim() || "",
       role: "client",
     };
     writeStoredUser(user);
@@ -262,6 +268,8 @@ const serverAuthService: AuthService = {
         json: {
           name: input.name.trim(),
           email: input.email.trim(),
+          phone: input.phone?.trim() || "",
+          company: input.company?.trim() || "",
           password: input.password,
         },
       },

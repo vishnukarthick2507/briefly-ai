@@ -1,0 +1,22 @@
+[
+  {
+    "method": "PATCH",
+    "path": "/api/admin/projects/fafbc4ab-a1c6-4e58-aab2-33062713f52a/assignment",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/projects/fafbc4ab-a1c6-4e58-aab2-33062713f52a/handover",
+    "status": 200
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/admin/projects/fafbc4ab-a1c6-4e58-aab2-33062713f52a/status",
+    "status": 200
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/projects/fafbc4ab-a1c6-4e58-aab2-33062713f52a/notes",
+    "status": 201
+  }
+]

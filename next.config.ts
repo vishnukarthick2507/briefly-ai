@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    // 'unsafe-eval' is required by React in development mode for debugging features.
+    // It is ONLY included in development mode. Production CSP does NOT include unsafe-eval.
+    const scriptSrc =
+      process.env.NODE_ENV === "development"
+        ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.google.com;"
+        : "script-src 'self' 'unsafe-inline' https://www.google.com;";
     return [
       {
         source: "/(.*)",
@@ -25,7 +31,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Content-Security-Policy",
-            value: "default-src 'self' data: blob: 'unsafe-inline'; script-src 'self' 'unsafe-inline' https://www.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self';"
+            value: `default-src 'self' data: blob: 'unsafe-inline'; ${scriptSrc} style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self';`,
           },
         ],
       },

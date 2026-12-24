@@ -96,6 +96,7 @@ test("email/password sign up creates a client account and session", async ({ pag
   await waitForHydration(page, "#auth-email");
   await page.locator("#auth-name").fill(name);
   await page.locator("#auth-email").fill(email);
+  await page.locator("#auth-phone").fill("+15550102002");
   await page.locator("#auth-password").fill(PASSWORD);
   await page.locator("#auth-confirm").fill(PASSWORD);
   await page.locator("#auth-terms").check();

@@ -1,0 +1,60 @@
+{
+  "apiCalls": [
+    {
+      "method": "POST",
+      "path": "/api/auth/signup",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects",
+      "status": 201
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/7356c9dd-d343-4d3b-8470-d296769a4961/answer",
+      "status": 200
+    }
+  ],
+  "pageErrors": []
+}

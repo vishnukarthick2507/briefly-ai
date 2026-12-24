@@ -18,7 +18,7 @@ export const POST = route(async (request: Request) => {
     email: body.email,
     password: body.password,
     options: {
-      data: { full_name: body.name },
+      data: { full_name: body.name, phone: body.phone, company: body.company },
       emailRedirectTo: `${appOrigin(request)}/auth/callback?next=/dashboard`,
     },
   });
@@ -32,6 +32,8 @@ export const POST = route(async (request: Request) => {
         id: data.user.id,
         name: body.name,
         email: data.user.email ?? body.email,
+        phone: body.phone ?? "",
+        company: body.company ?? "",
         role: "client",
       },
       needsEmailConfirmation: !data.session,

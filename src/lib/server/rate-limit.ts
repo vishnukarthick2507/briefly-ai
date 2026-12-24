@@ -61,8 +61,7 @@ export const AUTH_RATE_LIMITS = {
 } as const;
 
 /** Lua script for distributed rate limiting via Upstash Redis. */
-const LUA_SCRIPT = `
-local current = redis.call("INCR", KEYS[1])
+const LUA_SCRIPT = `local current = redis.call("INCR", KEYS[1])
 if current == 1 then
   redis.call("PEXPIRE", KEYS[1], ARGV[1])
 end
@@ -71,17 +70,20 @@ if ttl < 0 then
   redis.call("PEXPIRE", KEYS[1], ARGV[1])
   ttl = tonumber(ARGV[1])
 end
-return {current, ttl}
-`;
+return {current, ttl}`;
 
 /** Returns true if rate limiting should use distributed (Redis) mode. */
 function isProduction(): boolean {
-  return process.env.NODE_ENV === "production";
+  // Vercel preview deployments set NODE_ENV=production but VERCEL_ENV=preview
+  // Treat preview as non-production for rate limiting so the demo works.
+  return process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview";
 }
 
 /** Returns true if distributed mode is required (production or explicit flag). */
 function requireDistributed(): boolean {
-  return isProduction() || process.env.RATE_LIMIT_REQUIRE_DISTRIBUTED === "1";
+  // In Vercel preview, treat as non-production even though NODE_ENV=production
+  const isPreview = process.env.VERCEL_ENV === "preview";
+  return (!isPreview && process.env.NODE_ENV === "production") || process.env.RATE_LIMIT_REQUIRE_DISTRIBUTED === "1";
 }
 
 /** Extracts Upstash Redis REST credentials from environment. */
@@ -95,7 +97,10 @@ function redisConfig(): { url: string; token: string } | null {
 function unavailableMode(): "fail_closed" | "memory" {
   const configured = process.env.RATE_LIMIT_UNAVAILABLE_MODE;
   if (configured === "fail_closed" || configured === "memory") return configured;
-  return isProduction() ? "fail_closed" : "memory";
+  // In Vercel preview, use memory fallback so the demo doesn't block.
+  // Production still fails closed as a security default.
+  const isPreview = process.env.VERCEL_ENV === "preview";
+  return isPreview ? "memory" : isProduction() ? "fail_closed" : "memory";
 }
 
 /** Returns a 503 ApiError when rate limiter is unavailable. */

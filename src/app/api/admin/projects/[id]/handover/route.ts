@@ -6,7 +6,7 @@ import { handoverDecisionSchema } from "@/lib/workflow/schemas";
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
-  if (ctx.profile.role !== "developer" && ctx.profile.role !== "admin") {
+  if (ctx.profile.role !== "admin") {
     return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "You do not have permission to do that." } }, { status: 403 });
   }
 
@@ -31,6 +31,33 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     decision: "accepted" | "rejected";
     status: string;
   };
+
+  // Create welcome message if project is accepted
+  if (body.decision === "accepted") {
+    try {
+      // Check if welcome message already exists (duplicate prevention)
+      const { data: existingWelcome } = await ctx.supabase
+        .from("project_messages")
+        .select("id")
+        .eq("project_id", id)
+        .eq("role", "admin")
+        .ilike("content", "%Welcome to your project%")
+        .maybeSingle();
+
+      if (!existingWelcome) {
+        // Create welcome message
+        await ctx.supabase.from("project_messages").insert({
+          project_id: id,
+          sender_id: ctx.profile.id,
+          role: "admin",
+          content: `Welcome to your project! Our team is ready to begin work on "${projectRow.title}".`,
+        });
+      }
+    } catch (err) {
+      console.error("Failed to create welcome message:", err);
+      // Don't break acceptance if message creation fails
+    }
+  }
 
   await notifySubmissionDecision({
     projectId: id,

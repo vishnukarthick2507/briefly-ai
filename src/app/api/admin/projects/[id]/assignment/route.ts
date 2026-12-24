@@ -42,6 +42,31 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
     detail: body.developerId ? `Assigned to ${body.developerId}` : "Assignment cleared.",
   });
 
+  // Insert assignment message into shared conversation with duplicate protection
+  const { data: existingMessages, error: msgSelectError } = await ctx.supabase
+    .from("project_messages")
+    .select("id")
+    .eq("project_id", id)
+    .eq("role", "admin")
+    .ilike("content", `%Developer assigned to ${body.developerId || ""}%`);
+  
+  const messageContent = body.developerId
+    ? `Developer assigned to project: ${body.developerId}`
+    : "Assignment cleared.";
+  
+  // Only insert if no similar message exists (duplicate protection)
+  const hasExisting = msgSelectError ? true : (!existingMessages || existingMessages.length === 0);
+  
+  if (hasExisting) {
+    const { error: msgError } = await ctx.supabase.from("project_messages").insert({
+      project_id: id,
+      sender_id: ctx.profile.id,
+      role: "admin" as const,
+      content: messageContent,
+    });
+    if (msgError) console.error("Failed to insert assignment message:", msgError);
+  }
+
   if (body.developerId && assignedAt) {
     await notifyDeveloperAssigned({
       projectId: id,

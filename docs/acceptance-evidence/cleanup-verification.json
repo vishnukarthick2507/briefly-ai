@@ -1,0 +1,42 @@
+{
+  "verifiedAt": "2026-12-23T03:36:00-08:00",
+  "database": "local Supabase postgres (supabase_db_briefly-ai)",
+  "method": "Local psql transaction with SET LOCAL session_replication_role=replica, scoped only to the synthetic identifiers created by this acceptance run (project title LIKE 'Acceptance%', emails LIKE 'accept-%'). No schema, RLS or migration changes were made.",
+  "deletedRows": {
+    "answers": 12,
+    "requirement_revisions": 9,
+    "ai_executions": 13,
+    "audit_events": 32,
+    "project_members": 1,
+    "project_gaps": 4,
+    "developer_notes": 1,
+    "clarification_responses": 0,
+    "developer_clarification_requests": 0,
+    "project_submissions": 1,
+    "briefs": 1,
+    "questions": 8,
+    "requirements": 6,
+    "projects": 1,
+    "email_notifications": 0,
+    "profiles": 2,
+    "auth_users": 2
+  },
+  "afterCleanup": {
+    "totalProfiles": 52,
+    "totalProjects": 176,
+    "profilesByRole": {
+      "admin": 4,
+      "client": 44,
+      "developer": 4
+    },
+    "acceptanceProfilesRemaining": 0,
+    "acceptanceUsersRemaining": 0,
+    "acceptanceProjectsRemaining": 0,
+    "acceptanceNotificationsRemaining": 0,
+    "totalEmailNotifications": 3
+  },
+  "preExistingRowsPreserved": [
+    "3 pre-existing email_notifications rows (phase4 synthetic history, not created by this acceptance run)",
+    "All 52 pre-existing profiles and 176 pre-existing projects"
+  ]
+}

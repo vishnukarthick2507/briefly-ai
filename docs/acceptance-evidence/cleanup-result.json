@@ -1,0 +1,20 @@
+{
+  "deletedUsers": 4,
+  "deletedNotifications": 0,
+  "remainingProfiles": 0,
+  "remainingProjects": 0,
+  "remainingNotifications": 0,
+  "recipientEmails": [
+    "accept-client-a-1798044754821-w94oa@example.test",
+    "accept-client-b-1798044754821-w94oa@example.test",
+    "accept-admin-1798044754821-w94oa@example.test",
+    "accept-developer-1798044754821-w94oa@example.test"
+  ],
+  "projectA": "7356c9dd-d343-4d3b-8470-d296769a4961",
+  "projectB": "c636a519-3edb-4bdf-93a8-da425f629c49",
+  "clientA": "f289a36c-3e03-489e-8e8c-76073cac1a65",
+  "clientB": "7f0ed8c5-c80b-4866-9135-78592cc99034",
+  "admin": "ba3c8412-3031-4efe-ab14-a17114dc8ddc",
+  "developer": "1611c2ec-f1ef-468d-b9d6-356421f26ae9",
+  "timestamp": "2026-12-23T16:57:13.811Z"
+}

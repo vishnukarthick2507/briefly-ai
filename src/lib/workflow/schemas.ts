@@ -164,6 +164,8 @@ export const loginSchema = z.object({
 export const signupSchema = z.object({
   name: trimmed(2, 120, "Full name"),
   email: emailSchema,
+  phone: z.string().trim().min(7, "Enter your mobile number.").max(30, "Phone must be at most 30 characters."),
+  company: z.string().trim().max(200, "Company must be at most 200 characters.").optional(),
   password: z
     .string()
     .min(8, "Use at least 8 characters.")

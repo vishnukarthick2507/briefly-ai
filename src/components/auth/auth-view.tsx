@@ -29,11 +29,13 @@ import { AuthError, authService } from "@/lib/services/auth-service";
 import { cn } from "@/lib/utils";
 
 type AuthMode = "login" | "signup";
-type FieldName = "name" | "email" | "password" | "confirmPassword" | "terms";
+type FieldName = "name" | "email" | "phone" | "company" | "password" | "confirmPassword" | "terms";
 
 interface AuthFormState {
   name: string;
   email: string;
+  phone: string;
+  company: string;
   password: string;
   confirmPassword: string;
   terms: boolean;
@@ -75,33 +77,6 @@ const BRAND_POINTS = [
 
 const FLOW_STEPS = ["Raw idea", "Traceable requirements", "Audited brief"];
 
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.82 6.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"
-      />
-    </svg>
-  );
-}
-
-function GoogleMark() {
-  return <GoogleIcon />;
-}
-
 export function AuthView({
   mode,
   nextPath,
@@ -120,6 +95,8 @@ export function AuthView({
   const [form, setForm] = useState<AuthFormState>({
     name: "",
     email: "",
+    phone: "",
+    company: "",
     password: "",
     confirmPassword: "",
     terms: false,
@@ -137,7 +114,6 @@ export function AuthView({
       : null,
   );
   const [submitting, setSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -152,6 +128,12 @@ export function AuthView({
     if (isSignup) {
       if (form.name.trim().length < 2) {
         next.name = "Enter your full name (at least 2 characters).";
+      }
+      const phone = form.phone.trim();
+      if (!phone) {
+        next.phone = "Enter your mobile number.";
+      } else if (!/^\+?[\d\s\-().]{7,}$/.test(phone)) {
+        next.phone = "Enter a valid mobile number.";
       }
     }
 
@@ -206,6 +188,8 @@ export function AuthView({
         const result = await authService.signUpWithPassword({
           name: form.name.trim(),
           email: form.email.trim(),
+          phone: form.phone.trim(),
+          company: form.company.trim(),
           password: form.password,
         });
         if (result.needsEmailConfirmation) {
@@ -253,29 +237,6 @@ export function AuthView({
       });
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGoogle() {
-    setGoogleLoading(true);
-    setBanner(null);
-    try {
-      await authService.signInWithGoogle(nextPath);
-      if (demo) {
-        router.push(destination);
-      }
-    } catch (error) {
-      setBanner({
-        variant: demo ? "info" : "error",
-        message:
-          error instanceof AuthError
-            ? error.message
-            : demo
-              ? "Google sign-in is not connected in this demo."
-              : "Google sign-in could not be started. Please try again or use email and password.",
-      });
-    } finally {
-      setGoogleLoading(false);
     }
   }
 
@@ -387,33 +348,6 @@ export function AuthView({
               </p>
             </div>
 
-            <div className="mt-8">
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                loading={googleLoading}
-                leftIcon={googleLoading ? undefined : <GoogleMark />}
-                onClick={() => {
-                  void handleGoogle();
-                }}
-              >
-                Continue with Google
-              </Button>
-              <p className="mt-2 text-center text-[11px] text-slate-500">
-                {demo
-                  ? "Google sign-in UI is ready for Supabase Auth. It is not connected in this demo."
-                  : "You will be redirected to Google to finish signing in."}
-              </p>
-            </div>
-
-            <div className="my-6 flex items-center gap-3">
-              <span className="h-px flex-1 bg-white/[0.07]" />
-              <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-600">
-                or continue with email
-              </span>
-              <span className="h-px flex-1 bg-white/[0.07]" />
-            </div>
 
             {banner ? (
               <div
@@ -470,6 +404,49 @@ export function AuthView({
                   <FieldError>{errors.email}</FieldError>
                 </span>
               </div>
+
+              {isSignup ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="auth-phone">Mobile number (required)</Label>
+                    <Input
+                      id="auth-phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="+1 (555) 123-4567"
+                      value={form.phone}
+                      onChange={(event) => updateField("phone", event.target.value)}
+                      leadingIcon={<UserRound className="size-4" aria-hidden />}
+                      error={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? "auth-phone-error" : undefined}
+                    />
+                    <span id="auth-phone-error">
+                      <FieldError>{errors.phone}</FieldError>
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="auth-company">Company name (optional)</Label>
+                    <Input
+                      id="auth-company"
+                      name="company"
+                      type="text"
+                      autoComplete="organization"
+                      placeholder="e.g. Acme Corp"
+                      value={form.company}
+                      onChange={(event) => updateField("company", event.target.value)}
+                      leadingIcon={<UserRound className="size-4" aria-hidden />}
+                      error={Boolean(errors.company)}
+                      aria-describedby={errors.company ? "auth-company-error" : undefined}
+                    />
+                    <span id="auth-company-error">
+                      <FieldError>{errors.company}</FieldError>
+                    </span>
+                  </div>
+                </>
+              ) : null}
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">

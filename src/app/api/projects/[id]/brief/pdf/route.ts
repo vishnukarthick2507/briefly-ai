@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireUser, requireAdmin } from "@/lib/server/api";
+import { route, requireUser, ApiError } from "@/lib/server/api";
 import PDFDocument from "pdfkit";
 
 function safeMapArray<T>(arr: T[] | undefined, mapper: (item: T, index: number) => string): string[] {
@@ -16,7 +16,10 @@ function safeText(body: string | string[] | undefined | null): string {
   return "";
 }
 
-function safeSectionTitle(doc: any, title: string) {
+function safeSectionTitle(
+  doc: InstanceType<typeof PDFDocument>,
+  title: string
+) {
   doc.moveDown(0.5);
   doc.fontSize(13).fillColor("#000").text(title, { underline: true });
   doc.moveDown(0.3);
@@ -26,8 +29,12 @@ function safeSectionTitle(doc: any, title: string) {
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
-  await requireAdmin(ctx);
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
+  // Admins can export any authorized project brief. A client can export only
+  // a project they own. Other roles and other clients are denied.
+  if (!access.isAdmin && access.projectRole !== "owner") {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to download this PDF.");
+  }
 
   const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);
   const project = await loadProject(ctx.supabase, id, names);

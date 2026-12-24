@@ -368,10 +368,19 @@ export function ProjectOverviewView() {
               title="Questions that still need a decision"
               description={`${resolvedQuestions} of ${project.questions.length} questions are resolved.`}
               action={
-                <Link href={`${base}/questions`} className={buttonStyles("secondary", "sm")}>
-                  All questions
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
+                <>
+                  <Link href={`${base}/questions`} className={buttonStyles("secondary", "sm")}>
+                    All questions
+                    <ArrowRight className="size-3.5" aria-hidden />
+                  </Link>
+                  <Link
+                    href={"/projects/" + id + "/conversation"}
+                    className={buttonStyles("secondary", "sm", "ml-2")}
+                  >
+                    Conversation
+                    <MessageCircleQuestion className="size-3" aria-hidden />
+                  </Link>
+                </>
               }
             />
 

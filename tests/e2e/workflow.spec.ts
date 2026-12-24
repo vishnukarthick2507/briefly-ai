@@ -47,6 +47,7 @@ async function signUpThroughUi(page: Page, email: string, name: string): Promise
   await page.goto("/signup");
   await page.locator("#auth-name").fill(name);
   await page.locator("#auth-email").fill(email);
+  await page.locator("#auth-phone").fill("+15550102001");
   await page.locator("#auth-password").fill(PASSWORD);
   await page.locator("#auth-confirm").fill(PASSWORD);
   await page.locator("#auth-terms").check();
@@ -290,7 +291,7 @@ test("client signup, interview, requirements, SRS, real PDF and submission work 
     await dialog.getByRole("button", { name: "Submit for review" }).click();
     const response = await responsePromise;
     expect(response.status()).toBe(200);
-    await expect(page.getByText("Project submitted for review")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("Project submitted for review").first()).toBeVisible({ timeout: 30_000 });
     const project = await apiProject(page, projectId);
     expect(project.status).toBe("submitted_for_review");
   });
