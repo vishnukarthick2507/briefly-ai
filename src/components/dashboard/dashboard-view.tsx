@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/form-controls";
 import { Progress } from "@/components/ui/progress";
 import { DashboardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { useProjects } from "@/lib/providers/project-provider";
 import { useAuthUser } from "@/lib/providers/use-auth-user";
 import {
@@ -45,8 +46,8 @@ import type { Project, ProjectStatus } from "@/types";
 type StatusFilter = "all" | ProjectStatus;
 
 const FILTER_ORDER: ProjectStatus[] = [
-  "clarification",
-  "ready_for_brief",
+  "clarification_required",
+  "awaiting_client_review",
   "completed",
   "analyzing",
   "draft",
@@ -133,6 +134,7 @@ function ProjectCard({ project }: { project: Project }) {
 
 export function DashboardView() {
   const user = useAuthUser();
+  const demo = isDemoMode;
   const { toast } = useToast();
   const { projects, ready, restoreDemoProjects } = useProjects();
   const [query, setQuery] = useState("");
@@ -161,7 +163,7 @@ export function DashboardView() {
 
   if (!ready) return <DashboardSkeleton />;
 
-  const greetingName = firstName(user.name);
+  const greetingName = user ? firstName(user.name) : "there";
 
   if (projects.length === 0) {
     return (
@@ -189,17 +191,19 @@ export function DashboardView() {
                 <Plus className="size-4" aria-hidden />
                 Create New Project
               </Link>
-              <Button
-                variant="secondary"
-                size="lg"
-                loading={restoring}
-                onClick={() => {
-                  void handleRestore();
-                }}
-                leftIcon={restoring ? undefined : <RotateCcw className="size-4" aria-hidden />}
-              >
-                Load demo projects
-              </Button>
+              {demo ? (
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  loading={restoring}
+                  onClick={() => {
+                    void handleRestore();
+                  }}
+                  leftIcon={restoring ? undefined : <RotateCcw className="size-4" aria-hidden />}
+                >
+                  Load demo projects
+                </Button>
+              ) : null}
             </div>
           </div>
         </section>
@@ -207,7 +211,11 @@ export function DashboardView() {
         <EmptyState
           icon={FolderPlus}
           title="No projects yet"
-          description="Create your first project to capture an idea. You can also load the three sample projects to explore a complete review and brief workflow."
+          description={
+            demo
+              ? "Create your first project to capture an idea. You can also load the three sample projects to explore a complete review and brief workflow."
+              : "Create your first project to capture an idea and turn it into a traceable brief."
+          }
           action={
             <Link href="/projects/new" className={buttonStyles("primary", "md")}>
               <Plus className="size-4" aria-hidden />
@@ -215,15 +223,17 @@ export function DashboardView() {
             </Link>
           }
           secondaryAction={
-            <Button
-              variant="secondary"
-              loading={restoring}
-              onClick={() => {
-                void handleRestore();
-              }}
-            >
-              Load demo projects
-            </Button>
+            demo ? (
+              <Button
+                variant="secondary"
+                loading={restoring}
+                onClick={() => {
+                  void handleRestore();
+                }}
+              >
+                Load demo projects
+              </Button>
+            ) : undefined
           }
         />
       </div>
@@ -350,7 +360,7 @@ export function DashboardView() {
             </h1>
             <p className="mt-3 text-[15px] leading-7 text-slate-400">
               You have {projects.length} active {projects.length === 1 ? "project" : "projects"} in
-              this demo workspace. {openQuestions > 0
+              {demo ? "this demo workspace" : "your workspace"}. {openQuestions > 0
                 ? `${openQuestions} ${openQuestions === 1 ? "question is" : "questions are"} waiting for a client decision.`
                 : "Every client question is resolved."}
             </p>
@@ -565,15 +575,17 @@ export function DashboardView() {
             )}
           </Card>
 
-          <div className="rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
-              Demo workspace
-            </p>
-            <p className="mt-2 text-xs leading-5 text-slate-500">
-              These projects are realistic mock data. Changes you make stay in this browser
-              and are not saved to a database.
-            </p>
-          </div>
+          {demo ? (
+            <div className="rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-500">
+                Demo workspace
+              </p>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                These projects are realistic mock data. Changes you make stay in this browser
+                and are not saved to a database.
+              </p>
+            </div>
+          ) : null}
         </aside>
       </div>
     </div>

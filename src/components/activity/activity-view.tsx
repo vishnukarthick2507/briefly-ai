@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { isDemoMode } from "@/lib/config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
@@ -101,6 +102,51 @@ const EVENT_META: Record<ActivityType, EventMeta> = {
     icon: ShieldCheck,
     iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
   },
+  brief_submitted: {
+    category: "brief",
+    icon: FileText,
+    iconClass: "border-sky-400/20 bg-sky-500/10 text-sky-200",
+  },
+  clarification_requested: {
+    category: "answers",
+    icon: CircleHelp,
+    iconClass: "border-amber-400/20 bg-amber-500/10 text-amber-200",
+  },
+  clarification_responded: {
+    category: "answers",
+    icon: CheckCircle2,
+    iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
+  },
+  handover_accepted: {
+    category: "review",
+    icon: BadgeCheck,
+    iconClass: "border-emerald-400/20 bg-emerald-500/10 text-emerald-200",
+  },
+  handover_rejected: {
+    category: "review",
+    icon: XCircle,
+    iconClass: "border-rose-400/20 bg-rose-500/10 text-rose-200",
+  },
+  developer_assigned: {
+    category: "project",
+    icon: FolderPlus,
+    iconClass: "border-violet-400/20 bg-violet-500/10 text-violet-200",
+  },
+  status_changed: {
+    category: "project",
+    icon: History,
+    iconClass: "border-slate-400/20 bg-slate-500/10 text-slate-200",
+  },
+  member_invited: {
+    category: "project",
+    icon: FolderPlus,
+    iconClass: "border-sky-400/20 bg-sky-500/10 text-sky-200",
+  },
+  member_removed: {
+    category: "project",
+    icon: XCircle,
+    iconClass: "border-rose-400/20 bg-rose-500/10 text-rose-200",
+  },
 };
 
 const CATEGORY_LABELS: Record<Exclude<FilterValue, "all">, string> = {
@@ -123,7 +169,7 @@ function formatTime(iso: string): string {
 
 function matchesFilter(event: ActivityEvent, filter: FilterValue): boolean {
   if (filter === "all") return true;
-  return EVENT_META[event.type].category === filter;
+  return EVENT_META[event.type as ActivityType]?.category === filter;
 }
 
 export function ActivityView() {
@@ -237,7 +283,7 @@ export function ActivityView() {
               </div>
               <ol className="px-5 py-2">
                 {groupEvents.map((event) => {
-                  const meta = EVENT_META[event.type];
+                  const meta = EVENT_META[event.type as ActivityType] ?? EVENT_META.project_created;
                   const Icon = meta.icon;
                   return (
                     <li
@@ -290,10 +336,10 @@ export function ActivityView() {
       <div className="flex items-start gap-2.5 rounded-2xl border border-white/[0.06] bg-white/[0.018] p-4 text-[11px] leading-5 text-slate-500">
         <History className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden />
         <p>
-          <span className="font-medium text-slate-300">Local audit trail:</span> these events
-          are part of the browser-only demo data. They are kept across page reloads in this
-          browser and cleared when you reset the demo workspace. No events are sent to a
-          server.
+          <span className="font-medium text-slate-300">Audit trail:</span>{" "}
+          {isDemoMode
+            ? "these events are part of the browser-only demo data. They are kept across page reloads in this browser and cleared when you reset the demo workspace. No events are sent to a server."
+            : "these events are saved on the server and limited by project access rules."}
         </p>
       </div>
     </div>

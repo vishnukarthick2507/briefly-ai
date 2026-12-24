@@ -13,6 +13,7 @@ import type {
   Project,
   RequirementEdit,
   ReviewDecision,
+  SubmitProjectInput,
 } from "@/types";
 import { projectService } from "@/lib/services";
 
@@ -22,6 +23,8 @@ interface ProjectContextValue {
   loadError: string | null;
   reload: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Promise<Project>;
+  analyzeProject: (projectId: string) => Promise<Project>;
+  submitProject: (projectId: string, input: SubmitProjectInput) => Promise<Project>;
   updateRequirement: (
     projectId: string,
     requirementId: string,
@@ -102,6 +105,21 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return project;
   }
 
+  async function analyzeProject(projectId: string): Promise<Project> {
+    const updated = await projectService.analyzeProject(projectId);
+    replaceProject(updated);
+    return updated;
+  }
+
+  async function submitProject(
+    projectId: string,
+    input: SubmitProjectInput,
+  ): Promise<Project> {
+    const updated = await projectService.submitProject(projectId, input);
+    replaceProject(updated);
+    return updated;
+  }
+
   async function updateRequirement(
     projectId: string,
     requirementId: string,
@@ -166,6 +184,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         loadError,
         reload: loadProjects,
         createProject,
+        analyzeProject,
+        submitProject,
         updateRequirement,
         reviewRequirement,
         answerQuestion,

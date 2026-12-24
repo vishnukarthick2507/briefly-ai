@@ -219,8 +219,8 @@ export function AnswerComposer({
 
       <p className="mt-2.5 text-[11px] leading-5 text-slate-500">
         {question.status === "open"
-          ? "A submitted answer is validated by the mock service. If this question is linked to a requirement, that requirement is updated and marked for a fresh review."
-          : "Submitting a new answer replaces the current decision for this question. The linked requirement, if any, returns to pending review."}
+          ? "A submitted answer is validated by the AI Answer Validator. A clear answer updates any linked requirement and marks it for fresh review. An unclear or conflicting answer stays open and may add a follow-up question."
+          : "Submitting a new answer runs the AI Answer Validator again. The linked requirement, if any, returns to pending review when the answer is accepted."}
       </p>
     </div>
   );

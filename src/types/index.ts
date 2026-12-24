@@ -1,9 +1,19 @@
 export type ProjectStatus =
   | "draft"
   | "analyzing"
-  | "clarification"
-  | "ready_for_brief"
-  | "completed";
+  | "clarification_required"
+  | "awaiting_client_review"
+  | "ready_for_submission"
+  | "submitted_for_review"
+  | "developer_clarification_required"
+  | "accepted"
+  | "rejected"
+  | "in_development"
+  | "completed"
+  | "archived";
+
+export type UserRole = "client" | "developer" | "admin";
+export type ProjectMemberRole = "owner" | "editor" | "viewer";
 
 export type RequirementCategory =
   | "functional"
@@ -40,6 +50,7 @@ export interface Requirement {
   sourceType: SourceType;
   approvalStatus: ApprovalStatus;
   priority: Priority;
+  confidence?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -71,6 +82,16 @@ export interface Question {
   answeredAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface AnswerRecord {
+  id: string;
+  questionId: string;
+  answer: string | null;
+  answerStatus: AnswerStatus;
+  validationStatus: ValidationStatus;
+  validationNotes: string | null;
+  createdAt: string;
 }
 
 export type GapKind =
@@ -106,6 +127,8 @@ export interface BriefRequirement {
   approvalStatus: ApprovalStatus;
   priority: Priority;
   evidence: string;
+  category?: RequirementCategory;
+  sourceType?: SourceType;
 }
 
 export interface BriefRisk {
@@ -133,6 +156,16 @@ export interface BriefOpenQuestion {
   reason: string;
 }
 
+export interface TraceabilityRow {
+  code: string;
+  title: string;
+  category: RequirementCategory;
+  classification: RequirementStatus;
+  approval: ApprovalStatus;
+  sourceType: SourceType;
+  evidence: string;
+}
+
 export interface BriefContent {
   executiveSummary: string;
   businessObjective: string;
@@ -148,6 +181,12 @@ export interface BriefContent {
   risks: BriefRisk[];
   assumptions: BriefAssumption[];
   unresolvedQuestions: BriefOpenQuestion[];
+  // Added for the full 20-section brief. Optional so older saved briefs render.
+  userRoles?: string[];
+  userWorkflows?: string[];
+  dataRequirements?: string[];
+  approvalHistory?: string[];
+  traceability?: TraceabilityRow[];
 }
 
 export interface BriefAudit {
@@ -169,6 +208,7 @@ export interface Brief {
   auditStatus: AuditStatus;
   audit: BriefAudit;
   createdAt: string;
+  createdBy?: string | null;
 }
 
 export type ActivityType =
@@ -182,22 +222,27 @@ export type ActivityType =
   | "requirement_reopened"
   | "requirement_edited"
   | "brief_generated"
-  | "brief_audited";
+  | "brief_audited"
+  | "brief_submitted"
+  | "clarification_requested"
+  | "clarification_responded"
+  | "handover_accepted"
+  | "handover_rejected"
+  | "developer_assigned"
+  | "status_changed"
+  | "member_invited"
+  | "member_removed";
 
 export interface ActivityEvent {
   id: string;
   projectId: string;
-  type: ActivityType;
+  type: ActivityType | string;
   title: string;
   detail: string;
   createdAt: string;
+  actorName?: string | null;
 }
 
-/**
- * Frontend-only brief context. In the mock service this is produced by the
- * analysis step and used when generating a brief. A future backend adapter
- * can persist it through the brief/analysis API without changing the UI.
- */
 export interface AnalysisContext {
   targetUsers: string[];
   outOfScope: string[];
@@ -206,6 +251,50 @@ export interface AnalysisContext {
   acceptanceCriteria: string[];
   businessObjective: string;
   problemStatement: string;
+  userRoles?: string[];
+  userWorkflows?: string[];
+  dataRequirements?: string[];
+  integrations?: string[];
+  exclusions?: string[];
+  unknowns?: string[];
+}
+
+export interface ProjectSubmission {
+  id: string;
+  projectId: string;
+  submittedBy: string;
+  submittedByName?: string | null;
+  briefId: string;
+  briefVersion: number;
+  checklist: {
+    briefReviewed?: boolean;
+    unresolvedUnderstood?: boolean;
+    scopeConfirmed?: boolean;
+  };
+  decision: "accepted" | "rejected" | null;
+  decisionReason: string | null;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  createdAt: string;
+}
+
+export interface DeveloperClarification {
+  id: string;
+  projectId: string;
+  requestedBy: string;
+  requestedByName?: string | null;
+  subject: string;
+  message: string;
+  status: "open" | "responded" | "closed";
+  createdAt: string;
+  respondedAt: string | null;
+  responses: Array<{
+    id: string;
+    message: string;
+    respondedBy: string;
+    respondedByName?: string | null;
+    createdAt: string;
+  }>;
 }
 
 export interface Project {
@@ -223,6 +312,22 @@ export interface Project {
   briefs: Brief[];
   activity: ActivityEvent[];
   analysisContext?: AnalysisContext;
+  // Extended profile fields (all optional; clients never have to fill them).
+  businessDomain?: string | null;
+  targetAudience?: string | null;
+  expectedOutcome?: string | null;
+  budget?: string | null;
+  timeline?: string | null;
+  constraints?: string | null;
+  // Submission and handover state.
+  submittedAt?: string | null;
+  submittedBriefVersion?: number | null;
+  submission?: ProjectSubmission | null;
+  clarifications?: DeveloperClarification[];
+  assignedDeveloperId?: string | null;
+  assignedDeveloperName?: string | null;
+  ownerName?: string | null;
+  ownerEmail?: string | null;
 }
 
 export interface CreateProjectInput {
@@ -230,12 +335,14 @@ export interface CreateProjectInput {
   description: string;
   industry: string;
   initialIdea: string;
+  businessDomain?: string;
+  targetAudience?: string;
+  expectedOutcome?: string;
+  budget?: string;
+  timeline?: string;
+  constraints?: string;
 }
 
-/**
- * Only wording fields can be edited by an analyst. Classification, evidence
- * and source always stay tied to what the client actually said.
- */
 export interface RequirementEdit {
   title: string;
   description: string;
@@ -248,4 +355,78 @@ export interface AnswerInput {
   answer: string | null;
 }
 
+export interface SubmitProjectInput {
+  briefReviewed: boolean;
+  unresolvedUnderstood: boolean;
+  scopeConfirmed: boolean;
+}
+
 export type ReviewDecision = "approved" | "rejected" | "pending";
+
+export interface ProjectMember {
+  id: string;
+  projectId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: ProjectMemberRole;
+  createdAt: string;
+}
+
+export interface DeveloperNote {
+  id: string;
+  projectId: string;
+  authorId: string;
+  authorName?: string | null;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  projectId: string | null;
+  actorId: string | null;
+  actorName?: string | null;
+  actorRole: string | null;
+  eventType: string;
+  title: string;
+  detail: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminProjectSummary {
+  id: string;
+  title: string;
+  description: string;
+  industry: string;
+  status: ProjectStatus;
+  ownerName: string;
+  ownerEmail: string;
+  assignedDeveloperId: string | null;
+  assignedDeveloperName: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  briefVersion: number | null;
+  openClarifications: number;
+  latestDecision: "accepted" | "rejected" | null;
+}
+
+export interface AdminProjectDetail {
+  summary: AdminProjectSummary;
+  project: Project;
+  client: {
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    createdAt?: string;
+  };
+  submissions: ProjectSubmission[];
+  clarifications: DeveloperClarification[];
+  notes: DeveloperNote[];
+  audit: AuditEvent[];
+  members: ProjectMember[];
+}

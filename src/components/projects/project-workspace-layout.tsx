@@ -43,6 +43,7 @@ const TABS: TabDefinition[] = [
   { label: "Review", segment: "review", icon: BadgeCheck },
   { label: "Project Brief", segment: "brief", icon: FileText },
   { label: "Activity", segment: "activity", icon: History },
+  { label: "Conversation", segment: "conversation", icon: MessageCircleQuestion },
 ];
 
 export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {

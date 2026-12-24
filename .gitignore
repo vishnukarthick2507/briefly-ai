@@ -5,3 +5,9 @@ out/
 !.env.example
 *.log
 *.tsbuildinfo
+
+supabase/.temp/
+supabase/.branches/
+test-results/
+playwright-report/
+.vercel/

@@ -46,20 +46,55 @@ export const PROJECT_STATUS_META: Record<
     tone: "sky",
     description: "The idea is being turned into requirements.",
   },
-  clarification: {
-    label: "Clarifying",
+  clarification_required: {
+    label: "Clarification needed",
     tone: "amber",
     description: "Open questions need client answers before the brief can be final.",
   },
-  ready_for_brief: {
-    label: "Ready for brief",
+  awaiting_client_review: {
+    label: "Awaiting client review",
     tone: "violet",
-    description: "Clarification is complete. Review approvals and generate the brief.",
+    description: "Review approvals, generate the brief, and submit it when ready.",
+  },
+  ready_for_submission: {
+    label: "Ready to submit",
+    tone: "sky",
+    description: "The brief is ready. Submit it for developer review.",
+  },
+  submitted_for_review: {
+    label: "Submitted for review",
+    tone: "sky",
+    description: "A developer is reviewing the submitted project.",
+  },
+  developer_clarification_required: {
+    label: "Developer clarification needed",
+    tone: "amber",
+    description: "A developer asked for clarification. Respond to return it to the queue.",
+  },
+  accepted: {
+    label: "Handover accepted",
+    tone: "green",
+    description: "A developer accepted the handover.",
+  },
+  rejected: {
+    label: "Handover rejected",
+    tone: "rose",
+    description: "A developer rejected the handover. Review the reason and revise.",
+  },
+  in_development: {
+    label: "In development",
+    tone: "sky",
+    description: "A developer is implementing the project.",
   },
   completed: {
     label: "Completed",
     tone: "green",
-    description: "The brief passed its audit and the active requirements are approved.",
+    description: "The project implementation is complete.",
+  },
+  archived: {
+    label: "Archived",
+    tone: "slate",
+    description: "The project is archived and read-only.",
   },
 };
 
@@ -166,6 +201,18 @@ export const SEVERITY_META: Record<Severity, StatusMeta> = {
   high: { label: "High", tone: "rose" },
   medium: { label: "Medium", tone: "amber" },
   low: { label: "Low", tone: "slate" },
+};
+
+export const USER_ROLE_LABELS: Record<string, string> = {
+  client: "Client",
+  developer: "Developer",
+  admin: "Admin",
+};
+
+export const PROJECT_MEMBER_ROLE_LABELS: Record<string, string> = {
+  owner: "Owner",
+  editor: "Editor",
+  viewer: "Viewer",
 };
 
 export const AUDIT_STATUS_META: Record<AuditStatus, StatusMeta> = {

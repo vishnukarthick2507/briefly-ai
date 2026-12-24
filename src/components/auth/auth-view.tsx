@@ -24,15 +24,18 @@ import {
   Label,
 } from "@/components/ui/form-controls";
 import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { AuthError, authService } from "@/lib/services/auth-service";
 import { cn } from "@/lib/utils";
 
 type AuthMode = "login" | "signup";
-type FieldName = "name" | "email" | "password" | "confirmPassword" | "terms";
+type FieldName = "name" | "email" | "phone" | "company" | "password" | "confirmPassword" | "terms";
 
 interface AuthFormState {
   name: string;
   email: string;
+  phone: string;
+  company: string;
   password: string;
   confirmPassword: string;
   terms: boolean;
@@ -41,6 +44,18 @@ interface AuthFormState {
 type FormErrors = Partial<Record<FieldName, string>>;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  access_denied: "Google sign-in was cancelled. You can try again or use email and password.",
+  missing_code: "Google sign-in could not be completed. Please try again or use email and password.",
+  oauth_failed: "Google sign-in could not be completed. Please try again or use email and password.",
+  not_configured: "Google sign-in is not configured. Use email and password to continue.",
+};
+
+function authErrorMessage(code: string | undefined): string {
+  if (!code) return "Sign in could not be completed. Please try again.";
+  return AUTH_ERROR_MESSAGES[code] ?? "Sign in could not be completed. Please try again.";
+}
 
 const BRAND_POINTS = [
   {
@@ -62,41 +77,26 @@ const BRAND_POINTS = [
 
 const FLOW_STEPS = ["Raw idea", "Traceable requirements", "Audited brief"];
 
-function GoogleIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="size-[18px]" aria-hidden>
-      <path
-        fill="#4285F4"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"
-      />
-      <path
-        fill="#34A853"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M5.84 14.1A6.6 6.6 0 0 1 5.5 12c0-.73.13-1.44.34-2.1V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z"
-      />
-      <path
-        fill="#EA4335"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1a11 11 0 0 0-9.82 6.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z"
-      />
-    </svg>
-  );
-}
-
-function GoogleMark() {
-  return <GoogleIcon />;
-}
-
-export function AuthView({ mode }: { mode: AuthMode }) {
+export function AuthView({
+  mode,
+  nextPath,
+  authError,
+}: {
+  mode: AuthMode;
+  nextPath?: string;
+  authError?: string;
+}) {
   const isSignup = mode === "signup";
   const router = useRouter();
   const { toast } = useToast();
+  const demo = isDemoMode;
+  const destination = nextPath ?? "/dashboard";
 
   const [form, setForm] = useState<AuthFormState>({
     name: "",
     email: "",
+    phone: "",
+    company: "",
     password: "",
     confirmPassword: "",
     terms: false,
@@ -105,9 +105,15 @@ export function AuthView({ mode }: { mode: AuthMode }) {
   const [banner, setBanner] = useState<{
     variant: "error" | "info";
     message: string;
-  } | null>(null);
+  } | null>(
+    authError
+      ? {
+          variant: "error",
+          message: authErrorMessage(authError),
+        }
+      : null,
+  );
   const [submitting, setSubmitting] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -122,6 +128,12 @@ export function AuthView({ mode }: { mode: AuthMode }) {
     if (isSignup) {
       if (form.name.trim().length < 2) {
         next.name = "Enter your full name (at least 2 characters).";
+      }
+      const phone = form.phone.trim();
+      if (!phone) {
+        next.phone = "Enter your mobile number.";
+      } else if (!/^\+?[\d\s\-().]{7,}$/.test(phone)) {
+        next.phone = "Enter a valid mobile number.";
       }
     }
 
@@ -151,7 +163,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         next.confirmPassword = "Passwords do not match.";
       }
       if (!form.terms) {
-        next.terms = "Confirm that you understand this is a local demo.";
+        next.terms = demo
+          ? "Confirm that you understand this is a local demo."
+          : "Confirm that you agree to create an account.";
       }
     }
 
@@ -171,14 +185,26 @@ export function AuthView({ mode }: { mode: AuthMode }) {
     setBanner(null);
     try {
       if (isSignup) {
-        const user = await authService.signUpWithPassword({
+        const result = await authService.signUpWithPassword({
           name: form.name.trim(),
           email: form.email.trim(),
+          phone: form.phone.trim(),
+          company: form.company.trim(),
           password: form.password,
         });
+        if (result.needsEmailConfirmation) {
+          setBanner({
+            variant: "info",
+            message:
+              "Check your email for a confirmation link, then sign in to your workspace.",
+          });
+          return;
+        }
         toast({
-          title: `Welcome to Briefly AI, ${user.name.split(" ")[0]}`,
-          description: "Your demo workspace is ready. No real account was created.",
+          title: `Welcome to Briefly AI, ${result.user.name.split(" ")[0]}`,
+          description: demo
+            ? "Your demo workspace is ready. No real account was created."
+            : "Your account is ready.",
           variant: "success",
         });
       } else {
@@ -188,11 +214,19 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         });
         toast({
           title: `Welcome back, ${user.name.split(" ")[0]}`,
-          description: "You are signed in to the local demo workspace.",
+          description: demo
+            ? "You are signed in to the local demo workspace."
+            : "You are signed in.",
           variant: "success",
         });
       }
-      router.push("/dashboard");
+      // Use a full navigation so the proxy and route handlers see the fresh
+      // Supabase cookies and no stale client-router cache for /dashboard.
+      if (demo) {
+        router.push(destination);
+      } else {
+        window.location.assign(destination);
+      }
     } catch (error) {
       setBanner({
         variant: "error",
@@ -203,25 +237,6 @@ export function AuthView({ mode }: { mode: AuthMode }) {
       });
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleGoogle() {
-    setGoogleLoading(true);
-    setBanner(null);
-    try {
-      await authService.signInWithGoogle();
-      router.push("/dashboard");
-    } catch (error) {
-      setBanner({
-        variant: "info",
-        message:
-          error instanceof AuthError
-            ? error.message
-            : "Google sign-in is not connected in this demo.",
-      });
-    } finally {
-      setGoogleLoading(false);
     }
   }
 
@@ -333,31 +348,6 @@ export function AuthView({ mode }: { mode: AuthMode }) {
               </p>
             </div>
 
-            <div className="mt-8">
-              <Button
-                variant="secondary"
-                size="lg"
-                className="w-full"
-                loading={googleLoading}
-                leftIcon={googleLoading ? undefined : <GoogleMark />}
-                onClick={() => {
-                  void handleGoogle();
-                }}
-              >
-                Continue with Google
-              </Button>
-              <p className="mt-2 text-center text-[11px] text-slate-500">
-                Google sign-in UI is ready for Supabase Auth. It is not connected in this demo.
-              </p>
-            </div>
-
-            <div className="my-6 flex items-center gap-3">
-              <span className="h-px flex-1 bg-white/[0.07]" />
-              <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-slate-600">
-                or continue with email
-              </span>
-              <span className="h-px flex-1 bg-white/[0.07]" />
-            </div>
 
             {banner ? (
               <div
@@ -415,11 +405,59 @@ export function AuthView({ mode }: { mode: AuthMode }) {
                 </span>
               </div>
 
+              {isSignup ? (
+                <>
+                  <div className="space-y-2">
+                    <Label htmlFor="auth-phone">Mobile number (required)</Label>
+                    <Input
+                      id="auth-phone"
+                      name="phone"
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      placeholder="+1 (555) 123-4567"
+                      value={form.phone}
+                      onChange={(event) => updateField("phone", event.target.value)}
+                      leadingIcon={<UserRound className="size-4" aria-hidden />}
+                      error={Boolean(errors.phone)}
+                      aria-describedby={errors.phone ? "auth-phone-error" : undefined}
+                    />
+                    <span id="auth-phone-error">
+                      <FieldError>{errors.phone}</FieldError>
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="auth-company">Company name (optional)</Label>
+                    <Input
+                      id="auth-company"
+                      name="company"
+                      type="text"
+                      autoComplete="organization"
+                      placeholder="e.g. Acme Corp"
+                      value={form.company}
+                      onChange={(event) => updateField("company", event.target.value)}
+                      leadingIcon={<UserRound className="size-4" aria-hidden />}
+                      error={Boolean(errors.company)}
+                      aria-describedby={errors.company ? "auth-company-error" : undefined}
+                    />
+                    <span id="auth-company-error">
+                      <FieldError>{errors.company}</FieldError>
+                    </span>
+                  </div>
+                </>
+              ) : null}
+
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-3">
                   <Label htmlFor="auth-password">Password</Label>
                   {!isSignup ? (
-                    <span className="text-[11px] text-slate-500">6+ characters in the demo</span>
+                    <Link
+                      href="/forgot-password"
+                      className="text-[11px] font-medium text-violet-300 hover:text-violet-200"
+                    >
+                      Forgot password?
+                    </Link>
                   ) : null}
                 </div>
                 <Input
@@ -507,8 +545,9 @@ export function AuthView({ mode }: { mode: AuthMode }) {
                         className="mt-0.5 size-4 shrink-0 rounded border-white/20 bg-white/[0.04] accent-violet-500"
                       />
                       <span>
-                        I understand this is a frontend demo. No real account is created
-                        and nothing is sent to a server.
+                        {demo
+                          ? "I understand this is a frontend demo. No real account is created and nothing is sent to a server."
+                          : "I agree to create an account and use Briefly AI responsibly."}
                       </span>
                     </label>
                     <span id="auth-terms-error">
@@ -545,10 +584,12 @@ export function AuthView({ mode }: { mode: AuthMode }) {
               </Link>
             </p>
 
-            <div className="mt-8 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-center text-[11px] leading-5 text-slate-500">
-              <span className="font-medium text-slate-400">Demo mode</span> · No real account
-              is created. Your session stays in this browser.
-            </div>
+            {demo ? (
+              <div className="mt-8 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-center text-[11px] leading-5 text-slate-500">
+                <span className="font-medium text-slate-400">Demo mode</span> · No real account
+                is created. Your session stays in this browser.
+              </div>
+            ) : null}
           </div>
         </div>
 

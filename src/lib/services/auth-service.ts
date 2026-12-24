@@ -1,18 +1,30 @@
 import { titleFromEmail } from "@/lib/utils";
+import { isDemoMode } from "@/lib/config";
+import type { UserRole } from "@/types";
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  phone?: string;
+  company?: string;
+  role?: UserRole;
 }
 
 export interface SignUpInput {
   name: string;
   email: string;
+  phone?: string;
+  company?: string;
   password: string;
 }
 
-export type AuthErrorCode = "not_configured" | "invalid_credentials" | "unknown";
+export type AuthErrorCode =
+  | "not_configured"
+  | "invalid_credentials"
+  | "rate_limited"
+  | "invalid_input"
+  | "unknown";
 
 export class AuthError extends Error {
   code: AuthErrorCode;
@@ -24,19 +36,22 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Integration boundary for authentication. The demo implementation keeps a
- * browser-only session. A Supabase adapter can replace it with
- * `signInWithPassword`, `signUp`, and `signInWithOAuth` from `@supabase/ssr`
- * and redirect OAuth callbacks to `/auth/callback`, without changing forms.
- */
-export interface AuthService {
-  signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
-  signUpWithPassword(input: SignUpInput): Promise<AuthUser>;
-  signInWithGoogle(): Promise<AuthUser>;
-  signOut(): Promise<void>;
+export interface SignUpResult {
+  user: AuthUser;
+  needsEmailConfirmation: boolean;
 }
 
+export interface AuthService {
+  signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
+  signUpWithPassword(input: SignUpInput): Promise<SignUpResult>;
+  signInWithGoogle(nextPath?: string): Promise<AuthUser | null>;
+  signOut(): Promise<void>;
+  resendVerification(email: string): Promise<string>;
+  requestPasswordReset(email: string): Promise<string>;
+  updatePassword(password: string): Promise<void>;
+}
+
+// ---------- Demo implementation (unchanged behavior) ----------
 const SESSION_STORAGE_KEY = "briefly-ai:demo-user:v1";
 
 export const DEFAULT_DEMO_USER: AuthUser = {
@@ -72,7 +87,7 @@ function writeStoredUser(user: AuthUser): void {
   try {
     window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
   } catch {
-    // The in-memory snapshot still works for this tab if storage is blocked.
+    // ignore
   }
 }
 
@@ -81,14 +96,18 @@ function clearStoredUser(): void {
   try {
     window.localStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
-    // Ignore storage access errors in demo mode.
+    // ignore
   }
 }
 
-let cachedUser: AuthUser = typeof window !== "undefined" ? (readStoredUser() ?? DEFAULT_DEMO_USER) : DEFAULT_DEMO_USER;
+let cachedUser: AuthUser | null = isDemoMode
+  ? typeof window !== "undefined"
+    ? readStoredUser() ?? DEFAULT_DEMO_USER
+    : DEFAULT_DEMO_USER
+  : null;
 const listeners = new Set<() => void>();
 
-function publishUser(user: AuthUser): void {
+function publishUser(user: AuthUser | null): void {
   cachedUser = user;
   listeners.forEach((listener) => listener());
 }
@@ -98,21 +117,19 @@ export function subscribeAuth(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function getAuthSnapshot(): AuthUser {
+export function getAuthSnapshot(): AuthUser | null {
   return cachedUser;
 }
 
-export function getServerAuthSnapshot(): AuthUser {
-  return DEFAULT_DEMO_USER;
+export function getServerAuthSnapshot(): AuthUser | null {
+  return isDemoMode ? DEFAULT_DEMO_USER : null;
 }
 
 function wait(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export const authService: AuthService = {
+const demoAuthService: AuthService = {
   async signInWithPassword(input) {
     await wait(800);
     const email = input.email.trim().toLowerCase();
@@ -123,28 +140,25 @@ export const authService: AuthService = {
     const user: AuthUser =
       existing && existing.email === email
         ? existing
-        : {
-            id: `demo-${email}`,
-            name: titleFromEmail(email),
-            email,
-          };
+        : { id: `demo-${email}`, name: titleFromEmail(email), email, role: "client" };
     writeStoredUser(user);
     publishUser(user);
     return user;
   },
-
   async signUpWithPassword(input) {
     await wait(900);
     const user: AuthUser = {
       id: `demo-${input.email.trim().toLowerCase()}`,
       name: input.name.trim(),
       email: input.email.trim().toLowerCase(),
+      phone: input.phone?.trim() || "",
+      company: input.company?.trim() || "",
+      role: "client",
     };
     writeStoredUser(user);
     publishUser(user);
-    return user;
+    return { user, needsEmailConfirmation: false };
   },
-
   async signInWithGoogle() {
     await wait(450);
     throw new AuthError(
@@ -152,10 +166,150 @@ export const authService: AuthService = {
       "not_configured",
     );
   },
-
   async signOut() {
     await wait(220);
     clearStoredUser();
     publishUser(DEFAULT_DEMO_USER);
   },
+  async resendVerification() {
+    await wait(300);
+    return "Demo mode does not send email.";
+  },
+  async requestPasswordReset() {
+    await wait(300);
+    throw new AuthError("Password reset is not available in demo mode.", "not_configured");
+  },
+  async updatePassword() {
+    await wait(300);
+    throw new AuthError("Password update is not available in demo mode.", "not_configured");
+  },
 };
+
+// ---------- Server-session implementation ----------
+// The browser never holds a Supabase session directly. Calls go to same-origin
+// route handlers; the server sets HTTP-only cookies via @supabase/ssr.
+interface ApiEnvelope<T> {
+  success: boolean;
+  data: T;
+  error?: { code?: string; message?: string };
+}
+
+async function authFetch<T>(
+  path: string,
+  init?: RequestInit & { json?: unknown },
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: init?.method ?? "GET",
+      headers: {
+        ...(init?.json !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(init?.headers ?? {}),
+      },
+      body: init?.json !== undefined ? JSON.stringify(init.json) : init?.body,
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {
+    throw new AuthError("The server could not be reached. Please try again.", "unknown");
+  }
+  const envelope = (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
+  if (!response.ok || !envelope?.success) {
+    const code = envelope?.error?.code;
+    const message =
+      envelope?.error?.message ??
+      (response.status === 429
+        ? "Too many attempts. Wait a moment and try again."
+        : "Request failed. Please try again.");
+    if (response.status === 429 || code === "RATE_LIMITED") {
+      throw new AuthError(message, "rate_limited");
+    }
+    if (response.status === 401) throw new AuthError(message, "invalid_credentials");
+    if (response.status === 400 || response.status === 403) {
+      throw new AuthError(message, "invalid_input");
+    }
+    if (response.status === 503) throw new AuthError(message, "not_configured");
+    throw new AuthError(message, "unknown");
+  }
+  return envelope.data;
+}
+
+let sessionRequested = false;
+
+async function initServerSessionStore(): Promise<void> {
+  if (typeof window === "undefined" || sessionRequested) return;
+  sessionRequested = true;
+  try {
+    const data = await authFetch<{ user: AuthUser | null }>("/api/auth/session");
+    publishUser(data.user);
+  } catch {
+    publishUser(null);
+  }
+}
+
+if (!isDemoMode && typeof window !== "undefined") {
+  void initServerSessionStore();
+}
+
+const serverAuthService: AuthService = {
+  async signInWithPassword(input) {
+    const data = await authFetch<{ user: AuthUser }>("/api/auth/login", {
+      method: "POST",
+      json: { email: input.email.trim(), password: input.password },
+    });
+    publishUser(data.user);
+    return data.user;
+  },
+  async signUpWithPassword(input) {
+    const data = await authFetch<{ user: AuthUser; needsEmailConfirmation: boolean }>(
+      "/api/auth/signup",
+      {
+        method: "POST",
+        json: {
+          name: input.name.trim(),
+          email: input.email.trim(),
+          phone: input.phone?.trim() || "",
+          company: input.company?.trim() || "",
+          password: input.password,
+        },
+      },
+    );
+    if (!data.needsEmailConfirmation) publishUser(data.user);
+    return data;
+  },
+  async signInWithGoogle(nextPath?: string) {
+    const query = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
+    const data = await authFetch<{ url: string }>(`/api/auth/google${query}`);
+    window.location.assign(data.url);
+    return null;
+  },
+  async signOut() {
+    try {
+      await authFetch<{ signedOut: boolean }>("/api/auth/logout", { method: "POST", json: {} });
+    } finally {
+      publishUser(null);
+    }
+  },
+  async resendVerification(email: string) {
+    const data = await authFetch<{ message: string }>("/api/auth/resend-verification", {
+      method: "POST",
+      json: { email: email.trim() },
+    });
+    return data.message;
+  },
+  async requestPasswordReset(email: string) {
+    const data = await authFetch<{ message: string }>("/api/auth/password-reset", {
+      method: "POST",
+      json: { email: email.trim() },
+    });
+    return data.message;
+  },
+  async updatePassword(password: string) {
+    await authFetch<{ updated: boolean }>("/api/auth/update-password", {
+      method: "POST",
+      json: { password },
+    });
+  },
+};
+
+export const authService: AuthService = isDemoMode ? demoAuthService : serverAuthService;

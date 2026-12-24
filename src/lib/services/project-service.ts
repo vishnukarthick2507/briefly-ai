@@ -4,6 +4,7 @@ import type {
   Project,
   RequirementEdit,
   ReviewDecision,
+  SubmitProjectInput,
 } from "@/types";
 
 /**
@@ -17,6 +18,8 @@ export interface ProjectService {
   listProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | null>;
   createProject(input: CreateProjectInput): Promise<Project>;
+  analyzeProject(projectId: string): Promise<Project>;
+  submitProject(projectId: string, input: SubmitProjectInput): Promise<Project>;
   updateRequirement(
     projectId: string,
     requirementId: string,

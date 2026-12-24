@@ -1,0 +1,323 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { AdminProjectDetail } from "@/types";
+import { ConversationView } from "@/components/projects/conversation-view";
+
+interface DeveloperOption {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export default function AdminProjectDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const [id, setId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<AdminProjectDetail | null>(null);
+  const [developers, setDevelopers] = useState<DeveloperOption[]>([]);
+  const [selectedDeveloper, setSelectedDeveloper] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("in_development");
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [downloading, setDownloading] = useState(false);
+
+  function applyDetail(next: AdminProjectDetail) {
+    setDetail(next);
+    setSelectedDeveloper(next.summary.assignedDeveloperId ?? "");
+    const currentStatus = next.summary.status;
+    setSelectedStatus(
+      currentStatus === "in_development" || currentStatus === "completed" || currentStatus === "archived"
+        ? currentStatus
+        : "in_development",
+    );
+  }
+
+  async function refreshDetail(projectId: string) {
+    const r = await fetch(`/api/admin/projects/${projectId}`, { cache: "no-store" });
+    const json = await r.json();
+    if (r.ok && json.success) applyDetail(json.data as AdminProjectDetail);
+    else setError(json?.error?.message ?? "Failed to load");
+  }
+
+  useEffect(() => {
+    let active = true;
+    params.then((p) => {
+      setId(p.id);
+      Promise.all([
+        fetch(`/api/admin/projects/${p.id}`, { cache: "no-store" }).then((r) => r.json()),
+        fetch("/api/admin/users?role=developer", { cache: "no-store" }).then((r) => r.json()),
+      ])
+        .then(([projectJson, usersJson]) => {
+          if (!active) return;
+          if (projectJson.success) applyDetail(projectJson.data as AdminProjectDetail);
+          else setError(projectJson.error?.message ?? "Failed to load");
+          if (usersJson.success) setDevelopers(usersJson.data as DeveloperOption[]);
+        })
+        .catch(() => {
+          if (active) setError("Failed to load");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    });
+    return () => {
+      active = false;
+    };
+  }, [params]);
+
+  async function decide(decision: "accepted" | "rejected") {
+    if (!id) return;
+    const reason = decision === "rejected" ? prompt("Reason for rejection?") ?? "" : undefined;
+    const response = await fetch(`/api/admin/projects/${id}/handover`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision, reason }),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.success) {
+      setActionMessage(json?.error?.message ?? "The review decision could not be saved.");
+      return;
+    }
+    setActionMessage(`Submission ${decision}.`);
+    await refreshDetail(id);
+  }
+
+  async function assignDeveloper() {
+    if (!id) return;
+    const response = await fetch(`/api/admin/projects/${id}/assignment`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ developerId: selectedDeveloper || null }),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.success) {
+      setActionMessage(json?.error?.message ?? "The developer could not be assigned.");
+      return;
+    }
+    setActionMessage(selectedDeveloper ? "Developer assigned." : "Developer assignment cleared.");
+    await refreshDetail(id);
+  }
+
+  async function updateStatus() {
+    if (!id) return;
+    const response = await fetch(`/api/admin/projects/${id}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: selectedStatus }),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.success) {
+      setActionMessage(json?.error?.message ?? "The status could not be updated.");
+      return;
+    }
+    setActionMessage(`Status updated to ${selectedStatus}.`);
+    await refreshDetail(id);
+  }
+
+  async function addNote() {
+    if (!id || !note.trim()) return;
+    const response = await fetch(`/api/admin/projects/${id}/notes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: note }),
+    });
+    const json = await response.json().catch(() => null);
+    if (!response.ok || !json?.success) {
+      setActionMessage(json?.error?.message ?? "The note could not be saved.");
+      return;
+    }
+    setNote("");
+    setActionMessage("Internal note saved.");
+    await refreshDetail(id);
+  }
+
+  async function handleDownloadPDF() {
+    if (!id) return;
+    setDownloading(true);
+    try {
+      const response = await fetch(`/api/projects/${id}/brief/pdf`, { cache: "no-store" });
+      if (!response.ok) {
+        let message = "The PDF could not be created.";
+        try {
+          const body = (await response.json()) as { error?: { message?: string } };
+          message = body?.error?.message ?? message;
+        } catch {
+          // keep the default message when the error body is not JSON
+        }
+        throw new Error(message);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const safeTitle =
+        (detail?.summary.title ?? "project")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "") || "project";
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `brief-${safeTitle}-v${detail?.summary.briefVersion ?? 1}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setActionMessage(error instanceof Error ? error.message : "Please try again in a moment.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  useEffect(() => {
+  }, []);
+
+  if (loading) return <div className="p-6 text-slate-400">Loading…</div>;
+  if (error) return <div className="p-6 text-rose-400">{error}</div>;
+  if (!detail) return <div className="p-6 text-slate-400">Not found.</div>;
+
+  return (
+    <div className="mx-auto max-w-6xl p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link href="/admin" className="text-sm text-violet-300 hover:underline">
+          ← Back to queue
+        </Link>
+        <div className="flex gap-3 text-sm">
+          <Link href="/admin/projects" className="text-violet-300 hover:underline">All projects</Link>
+          <Link href="/admin/clients" className="text-violet-300 hover:underline">Clients</Link>
+        </div>
+      </div>
+
+      <div>
+        <h1 className="text-2xl font-semibold text-white">{detail.summary.title}</h1>
+        <p className="text-sm text-slate-400">{detail.summary.ownerName} · {detail.summary.ownerEmail}</p>
+      </div>
+
+      {actionMessage ? (
+        <p role="status" className="rounded-xl border border-violet-400/25 bg-violet-500/10 p-3 text-sm text-violet-100">
+          {actionMessage}
+        </p>
+      ) : null}
+
+      <section className="rounded-xl border border-white/10 p-4">
+        <h2 className="mb-2 text-lg font-medium text-white">Client</h2>
+        <p className="text-slate-300">{detail.client.name} · {detail.client.email}</p>
+      </section>
+
+      <section className="rounded-xl border border-white/10 p-4">
+        <h2 className="mb-2 text-lg font-medium text-white">Requirements</h2>
+        <ul className="space-y-2">
+          {detail.project.requirements.map((r) => (
+            <li key={r.id} className="text-sm text-slate-300">
+              <span className="font-mono text-violet-300">{r.code}</span> {r.title} — {r.status} / {r.approvalStatus}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="rounded-xl border border-white/10 p-4">
+        <h2 className="mb-2 text-lg font-medium text-white">Actions</h2>
+        <div className="flex flex-wrap gap-3">
+          <button onClick={() => void decide("accepted")} className="rounded-lg bg-emerald-600 px-4 py-2 text-white">
+            Accept
+          </button>
+          <button onClick={() => void decide("rejected")} className="rounded-lg bg-rose-600 px-4 py-2 text-white">
+            Reject
+          </button>
+          {detail?.summary.briefVersion && (
+            <button
+              onClick={() => void handleDownloadPDF()}
+              disabled={downloading}
+              className="rounded-lg bg-violet-600 px-4 py-2 text-white disabled:opacity-60"
+            >
+              {downloading ? "Preparing PDF…" : "Preview PDF"}
+            </button>
+          )}
+        </div>
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="rounded-xl border border-white/10 p-4">
+          <h2 className="mb-2 text-lg font-medium text-white">Assignment</h2>
+          <p className="mb-3 text-sm text-slate-400">
+            Current developer: {detail.summary.assignedDeveloperName ?? "Unassigned"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <label htmlFor="assign-developer" className="sr-only">
+              Assign developer
+            </label>
+            <select
+              id="assign-developer"
+              value={selectedDeveloper}
+              onChange={(e) => setSelectedDeveloper(e.target.value)}
+              className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+            >
+              <option value="">Unassigned</option>
+              {developers.map((developer) => (
+                <option key={developer.id} value={developer.id}>
+                  {developer.name || developer.email}
+                </option>
+              ))}
+            </select>
+            <button
+              onClick={() => void assignDeveloper()}
+              className="rounded-lg bg-violet-600 px-4 py-2 text-sm text-white"
+            >
+              Assign developer
+            </button>
+          </div>
+        </section>
+
+        <section className="rounded-xl border border-white/10 p-4">
+          <h2 className="mb-2 text-lg font-medium text-white">Status</h2>
+          <p className="mb-3 text-sm text-slate-400">Current status: {detail.summary.status}</p>
+          <div className="flex flex-wrap gap-2">
+            <label htmlFor="project-status" className="sr-only">Project status</label>
+            <select
+              id="project-status"
+              value={selectedStatus}
+              onChange={(e) => setSelectedStatus(e.target.value)}
+              className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+            >
+              <option value="in_development">in_development</option>
+              <option value="completed">completed</option>
+              <option value="archived">archived</option>
+            </select>
+            <button
+              onClick={() => void updateStatus()}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white"
+            >
+              Update status
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <section className="rounded-xl border border-white/10 p-4">
+        <h2 className="mb-2 text-lg font-medium text-white">Developer notes</h2>
+        <div className="mb-3 space-y-2">
+          {detail.notes.map((n) => (
+            <div key={n.id} className="rounded-lg bg-white/5 p-3 text-sm text-slate-300">
+              {n.body}
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            className="flex-1 rounded-lg border border-white/10 bg-transparent p-2 text-white"
+            placeholder="Add a private note…"
+          />
+          <button onClick={() => void addNote()} className="rounded-lg bg-violet-600 px-4 py-2 text-white">
+            Add
+          </button>
+        </div>
+      </section>
+
+      {/* Conversation Section - Added for Phase 2 */}
+      {id && <ConversationView projectId={id} />}
+
+    </div>
+  );
+}

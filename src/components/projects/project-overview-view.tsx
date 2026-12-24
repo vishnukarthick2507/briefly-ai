@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -18,10 +19,12 @@ import {
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
 import { Badge } from "@/components/ui/badge";
-import { buttonStyles } from "@/components/ui/button";
+import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
+import { isDemoMode } from "@/lib/config";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   AUDIT_STATUS_META,
@@ -42,13 +45,38 @@ const STATUS_ORDER: RequirementStatus[] = [
 
 export function ProjectOverviewView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready } = useProjects();
+  const { projects, ready, analyzeProject } = useProjects();
+  const { toast } = useToast();
+  const [analyzing, setAnalyzing] = useState(false);
   const id = params.id;
 
   if (!ready) return <PageSkeleton />;
 
   const project = projects.find((item) => item.id === id);
   if (!project) return <ProjectMissing />;
+
+  async function handleRetryAnalysis() {
+    if (!project) return;
+    setAnalyzing(true);
+    try {
+      const updated = await analyzeProject(project.id);
+      toast({
+        title: "Analysis completed",
+        description: `${updated.requirements.length} requirements and ${updated.questions.length} questions are ready.`,
+        variant: "success",
+      });
+    } catch (error) {
+      toast({
+        title: "Analysis failed again",
+        description: error instanceof Error ? error.message : "Please try again in a moment.",
+        variant: "error",
+      });
+    } finally {
+      setAnalyzing(false);
+    }
+  }
+
+  const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
 
   const base = `/projects/${id}`;
   const active = project.requirements.filter(
@@ -180,6 +208,34 @@ export function ProjectOverviewView() {
 
   return (
     <div className="space-y-6">
+      {needsAnalysis ? (
+        <section className="flex flex-col gap-4 rounded-2xl border border-amber-400/25 bg-amber-500/[0.07] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-200/80">
+              Analysis needs a retry
+            </p>
+            <h2 className="mt-1.5 text-base font-semibold text-white">
+              The AI analysis did not finish for this draft.
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
+              The project is saved. Run the four analysis agents again to extract requirements,
+              risks and clarification questions. A retry never duplicates existing results.
+            </p>
+          </div>
+          <Button
+            loading={analyzing}
+            disabled={analyzing || isDemoMode}
+            onClick={() => {
+              void handleRetryAnalysis();
+            }}
+            leftIcon={analyzing ? undefined : <Sparkles className="size-4" aria-hidden />}
+            className="shrink-0 justify-center"
+          >
+            {analyzing ? "Analyzing…" : isDemoMode ? "Needs Gemini service" : "Run AI analysis"}
+          </Button>
+        </section>
+      ) : null}
+
       {/* Next step */}
       <section className="relative overflow-hidden rounded-2xl border border-violet-400/20 bg-gradient-to-br from-violet-500/[0.12] via-[#0e1124] to-[#0b0e1c] p-5 sm:p-6">
         <div aria-hidden className="dot-grid pointer-events-none absolute inset-0 opacity-20" />
@@ -312,10 +368,19 @@ export function ProjectOverviewView() {
               title="Questions that still need a decision"
               description={`${resolvedQuestions} of ${project.questions.length} questions are resolved.`}
               action={
-                <Link href={`${base}/questions`} className={buttonStyles("secondary", "sm")}>
-                  All questions
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
+                <>
+                  <Link href={`${base}/questions`} className={buttonStyles("secondary", "sm")}>
+                    All questions
+                    <ArrowRight className="size-3.5" aria-hidden />
+                  </Link>
+                  <Link
+                    href={"/projects/" + id + "/conversation"}
+                    className={buttonStyles("secondary", "sm", "ml-2")}
+                  >
+                    Conversation
+                    <MessageCircleQuestion className="size-3" aria-hidden />
+                  </Link>
+                </>
               }
             />
 

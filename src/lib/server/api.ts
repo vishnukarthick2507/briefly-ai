@@ -1,0 +1,316 @@
+import { NextResponse } from "next/server";
+import { ZodError, type ZodType } from "zod";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { AiError } from "@/lib/ai/ai-client";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { UserRole } from "@/types";
+
+export type ApiErrorCode =
+  | "VALIDATION_ERROR"
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "NOT_FOUND"
+  | "CONFLICT"
+  | "AI_PROVIDER_ERROR"
+  | "RATE_LIMITED"
+  | "SERVICE_UNAVAILABLE"
+  | "CONFIGURATION_ERROR"
+  | "INTERNAL_ERROR";
+
+export class ApiError extends Error {
+  status: number;
+  code: ApiErrorCode;
+  details?: unknown;
+
+  constructor(status: number, code: ApiErrorCode, message: string, details?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+export function jsonOk<T>(data: T, status = 200): NextResponse {
+  return NextResponse.json({ success: true, data, error: null }, { status });
+}
+
+export function jsonError(
+  status: number,
+  code: ApiErrorCode,
+  message: string,
+  details?: unknown,
+): NextResponse {
+  return NextResponse.json(
+    { success: false, data: null, error: { code, message, ...(details ? { details } : {}) } },
+    { status },
+  );
+}
+
+export function errorResponse(error: unknown): NextResponse {
+  if (error instanceof ApiError) {
+    const response = jsonError(error.status, error.code, error.message, error.details);
+    const retryAfter =
+      error.details && typeof error.details === "object"
+        ? (error.details as { retryAfterSeconds?: unknown }).retryAfterSeconds
+        : undefined;
+    if (error.code === "RATE_LIMITED" && typeof retryAfter === "number") {
+      response.headers.set("Retry-After", String(retryAfter));
+    }
+    return response;
+  }
+  if (error instanceof ZodError) {
+    const first = error.issues[0];
+    const details = error.issues.map((issue) => ({
+      path: issue.path.join("."),
+      message: issue.message,
+    }));
+    return jsonError(
+      400,
+      "VALIDATION_ERROR",
+      first?.message ?? "Please check the submitted input.",
+      details,
+    );
+  }
+  if (error instanceof AiError) {
+    const status =
+      error.code === "timeout"
+        ? 504
+        : error.code === "not_configured"
+          ? 503
+          : error.code === "quota"
+            ? 429
+            : 502;
+    const message =
+      error.code === "not_configured"
+        ? error.message
+        : error.code === "timeout"
+          ? "The AI provider took too long to respond. Please try again."
+          : error.code === "quota"
+            ? "The AI provider is busy or the quota is exhausted. Wait a moment and try again."
+            : "The AI provider returned an unusable response. No changes were saved. Please try again.";
+    console.error(
+      JSON.stringify({ scope: "api", error: "ai", code: error.code, message: error.message.slice(0, 300) }),
+    );
+    if (error.code === "quota") {
+      return jsonError(429, "RATE_LIMITED", message);
+    }
+    return jsonError(status, "AI_PROVIDER_ERROR", message);
+  }
+  console.error(
+    JSON.stringify({
+      scope: "api",
+      error: "unexpected",
+      message: error instanceof Error ? error.message.slice(0, 400) : String(error).slice(0, 400),
+    }),
+  );
+  return jsonError(500, "INTERNAL_ERROR", "Something went wrong. Please try again.");
+}
+
+/** Wraps a Route Handler so every error becomes the standard JSON envelope. */
+export function route<Args extends unknown[]>(
+  handler: (...args: Args) => Promise<NextResponse>,
+): (...args: Args) => Promise<NextResponse> {
+  return async (...args: Args) => {
+    try {
+      return await handler(...args);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    throw new ApiError(400, "VALIDATION_ERROR", "The request body must be valid JSON.");
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Please check the submitted input.",
+      parsed.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    );
+  }
+  return parsed.data;
+}
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+}
+
+export interface AuthContext {
+  supabase: SupabaseClient;
+  user: User;
+  profile: Profile;
+}
+
+export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
+  try {
+    return await createSupabaseServerClient();
+  } catch {
+    throw new ApiError(
+      503,
+      "CONFIGURATION_ERROR",
+      "Supabase is not configured on this server. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+    );
+  }
+}
+
+/** Derives the user and role from the verified server-side session. */
+export async function requireUser(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+  }
+  const user = data.user;
+  const { data: profileRow } = await supabase
+    .from("profiles")
+    .select("id, full_name, email, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  const fallbackName =
+    (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
+    (typeof user.user_metadata?.name === "string" && user.user_metadata.name) ||
+    (user.email ?? "User").split("@")[0];
+
+  const profile: Profile = profileRow
+    ? {
+        id: profileRow.id,
+        full_name: profileRow.full_name || fallbackName,
+        email: profileRow.email || user.email || "",
+        role: profileRow.role as UserRole,
+      }
+    : {
+        id: user.id,
+        full_name: fallbackName,
+        email: user.email ?? "",
+        role: "client",
+      };
+
+  return { supabase, user, profile };
+}
+
+export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
+  if (!roles.includes(ctx.profile.role)) {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to do that.");
+  }
+}
+
+export function requireDeveloper(ctx: AuthContext): void {
+  requireRole(ctx, ["developer", "admin"]);
+}
+
+export function requireAdmin(ctx: AuthContext): void {
+  requireRole(ctx, ["admin"]);
+}
+
+/** Map a database failure to an ApiError without leaking database internals. */
+export function dbError(context: string, error: { message?: string; code?: string } | null): never {
+  const message = error?.message ?? "Database error";
+  // Surface our own trigger/RLS error codes with safe messages.
+  const known: Array<[RegExp, number, ApiErrorCode, string]> = [
+    [/CLARIFICATION_REQUEST_NOT_OPEN|PROJECT_MISMATCH/i, 409, "CONFLICT", "This clarification request is not open for a response."],
+    [/FORBIDDEN_STATUS_TRANSITION|INVALID_STATUS_TRANSITION/i, 409, "CONFLICT", "That status change is not allowed."],
+    [/FORBIDDEN_ROLE_CHANGE|ONLY_PROJECT_OWNER|DEVELOPER_CANNOT_EDIT_CLIENT_CONTENT|FORBIDDEN_ASSIGNMENT_CHANGE|ADMIN_ASSIGNMENT_ONLY_ON_NON_HANDOVER|PROJECT_OWNER_IMMUTABLE/i, 403, "FORBIDDEN", "You do not have permission to do that."],
+    [/row-level security|FORBIDDEN/i, 403, "FORBIDDEN", "You do not have permission to access this record."],
+    [/QUESTION_NOT_FOUND|PROJECT_NOT_FOUND/i, 404, "NOT_FOUND", "That record was not found."],
+    [/ANALYSIS_ALREADY_EXISTS/i, 409, "CONFLICT", "This project already has analysis results. Reload the project."],
+    [/PROJECT_FROZEN|IMMUTABLE_SUBMITTED_BRIEF|SUBMISSIONS_IMMUTABLE|SUBMISSION_ALREADY_DECIDED|OPEN_CLARIFICATIONS/i, 409, "CONFLICT", "This project or submission is locked and cannot be changed in its current state."],
+    [/PROJECT_NOT_REVIEWABLE|PROJECT_NOT_IN_CLARIFICATION|SUBMISSION_NOT_FOUND/i, 409, "CONFLICT", "This review action is not available in the current state."],
+    [/CANNOT_CHANGE_OWN_ROLE|LAST_ADMIN|INVALID_ROLE/i, 403, "FORBIDDEN", "That role change is not allowed."],
+    [/USER_NOT_FOUND/i, 404, "NOT_FOUND", "That user was not found."],
+    [/ANALYSIS_NOT_RETRYABLE/i, 409, "CONFLICT", "Only draft projects can be analyzed."],
+    [/PROJECT_NOT_SUBMITTABLE/i, 409, "CONFLICT", "This project cannot be submitted in its current state."],
+    [/BRIEF_REQUIRED/i, 409, "CONFLICT", "Generate a brief before submitting."],
+    [/duplicate key/i, 409, "CONFLICT", "That record already exists."],
+  ];
+  for (const [pattern, status, code, safeMessage] of known) {
+    if (pattern.test(message)) {
+      console.warn(JSON.stringify({ scope: "api", context, knownError: code, db: message.slice(0, 200) }));
+      throw new ApiError(status, code, safeMessage);
+    }
+  }
+  console.error(JSON.stringify({ scope: "api", context, error: message.slice(0, 300) }));
+  throw new ApiError(500, "INTERNAL_ERROR", "The request could not be completed. Please try again.");
+}
+
+export async function appendAudit(
+  supabase: SupabaseClient,
+  input: {
+    projectId: string | null;
+    eventType: string;
+    title: string;
+    detail?: string;
+    metadata?: Record<string, unknown>;
+  },
+): Promise<void> {
+  const { error } = await supabase.rpc("append_audit_event", {
+    p_project_id: input.projectId,
+    p_event_type: input.eventType,
+    p_title: input.title,
+    p_detail: input.detail ?? "",
+    p_metadata: input.metadata ?? {},
+  });
+  if (error) {
+    // Audit failures should not hide a completed business action, but must be logged.
+    console.error(
+      JSON.stringify({ scope: "audit", error: error.message.slice(0, 200), event: input.eventType }),
+    );
+  }
+}
+
+export interface AiExecutionInput {
+  projectId: string | null;
+  stage: string;
+  model: string;
+  status: "success" | "error" | "timeout" | "invalid_output";
+  latencyMs?: number;
+  promptTokens?: number;
+  outputTokens?: number;
+  error?: string;
+}
+
+/** Persist one AI execution record for admins to inspect. Failures are logged, not thrown. */
+export async function recordAiExecution(
+  supabase: SupabaseClient,
+  input: AiExecutionInput,
+): Promise<void> {
+  const { error } = await supabase.rpc("record_ai_execution", {
+    p_project_id: input.projectId,
+    p_stage: input.stage,
+    p_provider: "gemini",
+    p_model: input.model,
+    p_status: input.status,
+    p_latency_ms: input.latencyMs ?? null,
+    p_prompt_tokens: input.promptTokens ?? null,
+    p_output_tokens: input.outputTokens ?? null,
+    p_error: input.error ? input.error.slice(0, 500) : null,
+    p_metadata: {},
+  });
+  if (error) {
+    console.error(
+      JSON.stringify({ scope: "ai", error: "execution_record_failed", stage: input.stage, message: error.message.slice(0, 200) }),
+    );
+  }
+}
+
+export function uuidParam(value: string, label = "identifier"): string {
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuidPattern.test(value)) {
+    throw new ApiError(400, "VALIDATION_ERROR", `Invalid ${label}.`);
+  }
+  return value;
+}

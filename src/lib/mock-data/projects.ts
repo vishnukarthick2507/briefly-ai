@@ -552,7 +552,7 @@ const bakeryCore: Project = {
   industry: "Hospitality & Food",
   initialIdea:
     "I want a website for my bakery where customers can order cakes online. We bake everything fresh daily and want to make ordering birthday cakes easier for our regulars. I think customers should be able to pay online and either pick up their order or get it delivered.",
-  status: "ready_for_brief",
+  status: "awaiting_client_review",
   createdAt: bakeryCreatedAt,
   updatedAt: bakeryUpdatedAt,
   requirements: bakeryRequirements,
@@ -943,7 +943,7 @@ const fieldnoteProject: Project = {
   industry: "Construction & Field Services",
   initialIdea:
     "Our supervisors visit three to five construction sites a day and write notes on paper. I want a mobile app where they can capture photos and checklist results, add a voice note, and send a daily report to the project manager. It should work when there is no signal in basements or lift shafts. Managers need a simple dashboard to see open issues. We may connect it to Procore later, but I am not sure whether that is needed for launch.",
-  status: "clarification",
+  status: "clarification_required",
   createdAt: fieldnoteCreatedAt,
   updatedAt: fieldnoteUpdatedAt,
   requirements: fieldnoteRequirements,
