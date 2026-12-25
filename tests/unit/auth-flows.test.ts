@@ -1,7 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextResponse } from "next/server";
-import { ApiError } from "@/lib/server/api";
-import { loginSchema, signupSchema } from "@/lib/workflow/schemas";
 
 // Mock Supabase server client
 const hoisted = vi.hoisted(() => ({

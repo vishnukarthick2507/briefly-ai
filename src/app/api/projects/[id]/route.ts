@@ -1,4 +1,4 @@
-import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
+import { assertCanEdit, requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
 import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
 import { updateProjectSchema } from "@/lib/workflow/schemas";
@@ -45,4 +45,31 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
   const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);
   const project = await loadProject(ctx.supabase, id, names);
   return NextResponse.json({ success: true, data: project, error: null });
+});
+
+export const DELETE = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
+  const { id } = await context.params;
+  const ctx = await requireUser();
+  const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
+  assertCanEdit(access);
+  if (access.projectRole !== "owner") {
+    return NextResponse.json(
+      { success: false, data: null, error: { code: "FORBIDDEN", message: "Only the project owner can delete this project." } },
+      { status: 403 },
+    );
+  }
+  // RLS only allows deleting projects in editable states for their owner.
+  const { data: deleted, error } = await ctx.supabase
+    .from("projects")
+    .delete()
+    .eq("id", id)
+    .select("id");
+  if (error) dbError("projects.delete", error);
+  if (!deleted || deleted.length === 0) {
+    return NextResponse.json(
+      { success: false, data: null, error: { code: "CONFLICT", message: "This project can no longer be deleted in its current state." } },
+      { status: 409 },
+    );
+  }
+  return NextResponse.json({ success: true, data: { id, deleted: true }, error: null });
 });

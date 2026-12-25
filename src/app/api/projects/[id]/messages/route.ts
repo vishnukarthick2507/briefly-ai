@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
+import { dbError } from "@/lib/server/api";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
@@ -161,7 +161,6 @@ export async function POST(
       const isAssigned = project.assigned_developer_id === user.id;
       if (isAssigned || membership?.role === "admin") {
         canSend = true;
-        allowedRoles = ["developer", "admin", "client"];
       } else {
         return NextResponse.json({ error: "Forbidden - not assigned to this project" }, { status: 403 });
       }
@@ -205,7 +204,7 @@ export async function POST(
         p_detail: `Message from ${senderDetail}`,
         p_metadata: { message_id: data.id, sender_role: userRole },
       });
-    } catch (e) {
+    } catch {
       // Non-critical - continue
     }
 

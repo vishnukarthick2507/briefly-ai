@@ -24,17 +24,49 @@ export function loadLocalEnv(): void {
   }
 }
 
+type SupabaseStatusEnv = Record<string, string>;
+
+/** Reads `supabase status -o env` from the local stack. Returns empty on failure. */
+export function readLocalSupabaseStatus(): SupabaseStatusEnv {
+  const result: SupabaseStatusEnv = {};
+  try {
+    const output = execFileSync("supabase", ["status", "-o", "env"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    for (const line of output.split(/\r?\n/)) {
+      const index = line.indexOf("=");
+      if (index <= 0) continue;
+      const key = line.slice(0, index).trim();
+      const value = line.slice(index + 1).trim().replace(/^"|"$/g, "");
+      if (key) result[key] = value;
+    }
+  } catch {
+    // Local stack is not running or the CLI is unavailable.
+  }
+  return result;
+}
+
+const LOCAL_SETUP_HELP =
+  "Start the isolated local Supabase stack with `npx supabase start`, then run the migrations with `npx supabase db reset`. " +
+  "Set NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 in .env.local if it is missing.";
+
 /** Refuses to run against hosted or remote Supabase. */
 export function assertLocalSupabaseUrl(url: string): void {
+  if (!url) {
+    throw new Error(`NEXT_PUBLIC_SUPABASE_URL is missing. ${LOCAL_SETUP_HELP}`);
+  }
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
-    throw new Error("NEXT_PUBLIC_SUPABASE_URL is not a valid URL.");
+    throw new Error(
+      `NEXT_PUBLIC_SUPABASE_URL is not a valid URL (value present but unreadable). ${LOCAL_SETUP_HELP}`,
+    );
   }
   if (parsed.hostname !== "127.0.0.1" && parsed.hostname !== "localhost") {
     throw new Error(
-      "Refusing to run integration tests against a non-local Supabase URL. Use the local stack only.",
+      `Refusing to run integration tests against a non-local Supabase URL (${parsed.hostname}). Use the local stack only.`,
     );
   }
 }
@@ -47,28 +79,51 @@ export interface LocalSupabaseConfig {
 
 export function getLocalSupabaseConfig(): LocalSupabaseConfig {
   loadLocalEnv();
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-  assertLocalSupabaseUrl(url);
-  if (!anonKey) throw new Error("NEXT_PUBLIC_SUPABASE_ANON_KEY is missing in .env.local.");
 
-  let serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
-  if (!serviceRoleKey) {
-    const output = execFileSync("supabase", ["status", "-o", "env"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    for (const line of output.split(/\r?\n/)) {
-      const index = line.indexOf("=");
-      if (index > 0 && line.slice(0, index) === "SERVICE_ROLE_KEY") {
-        serviceRoleKey = line.slice(index + 1).trim().replace(/^"|"$/g, "");
-      }
-    }
+  const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const envAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
+  const envServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? "";
+
+  let status: SupabaseStatusEnv | null = null;
+  const statusValue = (key: string): string => {
+    if (status === null) status = readLocalSupabaseStatus();
+    return status[key] ?? "";
+  };
+
+  let url = envUrl;
+  if (!url || !isValidUrl(url)) {
+    url = statusValue("API_URL");
+  }
+  const anonKey = envAnonKey || statusValue("ANON_KEY");
+  const serviceRoleKey = envServiceKey || statusValue("SERVICE_ROLE_KEY");
+
+  assertLocalSupabaseUrl(url);
+  if (!anonKey) {
+    throw new Error(`NEXT_PUBLIC_SUPABASE_ANON_KEY is missing. ${LOCAL_SETUP_HELP}`);
   }
   if (!serviceRoleKey) {
-    throw new Error("Local Supabase service role key was not found.");
+    throw new Error(`Local Supabase service role key was not found. ${LOCAL_SETUP_HELP}`);
   }
   return { url, anonKey, serviceRoleKey };
+}
+
+function isValidUrl(value: string): boolean {
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Local email capture (Mailpit) URL used for verification tests. */
+export function getLocalMailpitUrl(): string {
+  loadLocalEnv();
+  const configured = process.env.MAILPIT_URL;
+  if (configured) return configured.replace(/\/$/, "");
+  const statusUrl = readLocalSupabaseStatus().MAILPIT_URL;
+  if (statusUrl) return statusUrl.replace(/\/$/, "");
+  return "http://127.0.0.1:54324";
 }
 
 export function createAnonClient(config: Pick<LocalSupabaseConfig, "url" | "anonKey">): SupabaseClient {

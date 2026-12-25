@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
+import { dbError } from "@/lib/server/api";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
@@ -143,7 +143,7 @@ export async function POST(
         p_detail: `Message from ${profile.full_name ?? "Unknown"} to ${recipientRole}`,
         p_metadata: { message_id: data.id, sender_role: profile.role, recipientRole: recipientRole },
       });
-    } catch (e) {
+    } catch {
       // Non-critical - continue
     }
 

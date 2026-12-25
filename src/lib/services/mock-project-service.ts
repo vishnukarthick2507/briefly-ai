@@ -15,7 +15,7 @@ import { cloneData, makeId, truncate } from "@/lib/utils";
 import { analyzeIdea } from "@/lib/mock-data/mock-analysis";
 import { seedProjects } from "@/lib/mock-data/projects";
 import { createNextBrief } from "@/lib/mock-data/brief-builder";
-import type { ProjectService } from "@/lib/services/project-service";
+import type { ProjectService, UpdateProjectInput } from "@/lib/services/project-service";
 
 /**
  * Mock data lives only in this browser. It is not stored in Supabase and is
@@ -497,6 +497,26 @@ export const mockProjectService: ProjectService = {
     project.status = deriveProjectStatus(project);
     writeProjects(sortProjects(projects));
     return cloneProject(project);
+  },
+
+  async updateProject(projectId: string, input: UpdateProjectInput) {
+    await wait(120);
+    const projects = readProjects();
+    const project = getProjectOrThrow(projects, projectId);
+    if (input.title !== undefined) project.title = input.title.trim();
+    if (input.description !== undefined) project.description = input.description.trim();
+    project.updatedAt = nowIso();
+    writeProjects(sortProjects(projects));
+    return cloneProject(project);
+  },
+
+  async deleteProject(projectId: string) {
+    await wait(120);
+    const projects = readProjects();
+    if (!projects.some((item) => item.id === projectId)) {
+      throw new Error("This project no longer exists in the local workspace.");
+    }
+    writeProjects(projects.filter((item) => item.id !== projectId));
   },
 
   async clearWorkspace() {

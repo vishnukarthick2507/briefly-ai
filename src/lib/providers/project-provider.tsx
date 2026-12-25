@@ -23,6 +23,8 @@ interface ProjectContextValue {
   loadError: string | null;
   reload: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Promise<Project>;
+  updateProject: (projectId: string, input: { title?: string; description?: string }) => Promise<Project>;
+  deleteProject: (projectId: string) => Promise<void>;
   analyzeProject: (projectId: string) => Promise<Project>;
   submitProject: (projectId: string, input: SubmitProjectInput) => Promise<Project>;
   updateRequirement: (
@@ -105,6 +107,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     return project;
   }
 
+  async function updateProject(
+    projectId: string,
+    input: { title?: string; description?: string },
+  ): Promise<Project> {
+    const updated = await projectService.updateProject(projectId, input);
+    replaceProject(updated);
+    return updated;
+  }
+
+  async function deleteProject(projectId: string): Promise<void> {
+    await projectService.deleteProject(projectId);
+    setProjects((current) => current.filter((item) => item.id !== projectId));
+  }
+
   async function analyzeProject(projectId: string): Promise<Project> {
     const updated = await projectService.analyzeProject(projectId);
     replaceProject(updated);
@@ -184,6 +200,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         loadError,
         reload: loadProjects,
         createProject,
+        updateProject,
+        deleteProject,
         analyzeProject,
         submitProject,
         updateRequirement,

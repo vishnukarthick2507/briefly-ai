@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminProjectDetail } from "@/types";
 import { ConversationView } from "@/components/projects/conversation-view";
+import { ProjectProvider } from "@/lib/providers/project-provider";
 
 interface DeveloperOption {
   id: string;
@@ -316,7 +317,11 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
       </section>
 
       {/* Conversation Section - Added for Phase 2 */}
-      {id && <ConversationView projectId={id} />}
+      {id && (
+        <ProjectProvider>
+          <ConversationView projectId={id} />
+        </ProjectProvider>
+      )}
 
     </div>
   );

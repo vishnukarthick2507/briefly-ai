@@ -8,9 +8,7 @@ const markReadSchema = z.object({
   notificationId: z.string(),
 });
 
-export async function GET(
-  request: Request
-) {
+export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
     const { data: { user } } = await supabase.auth.getUser();
@@ -43,7 +41,7 @@ export async function GET(
 
     if (error) throw error;
 
-    return NextResponse.json({ success: true, notifications });
+    return NextResponse.json({ success: true, data: notifications ?? [], error: null });
   } catch (error) {
     return dbError("notifications/get", error as { message?: string; code?: string });
   }

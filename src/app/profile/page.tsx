@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { UserRound, Mail, Phone, Building2, Calendar, Save, Loader2, CheckCircle } from "lucide-react";
+import { UserRound, Mail, Phone, Building2, Calendar, Save, Loader2 } from "lucide-react";
 
 interface Profile {
   id: string;

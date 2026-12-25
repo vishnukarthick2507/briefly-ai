@@ -13,6 +13,7 @@ import {
   MessageCircleQuestion,
   ShieldAlert,
 } from "lucide-react";
+import { ProjectActions } from "@/components/projects/project-actions";
 import { ProjectMissing } from "@/components/projects/project-missing";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -166,6 +167,11 @@ export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {
               <FileText className="size-4" aria-hidden />
               {latestBrief ? `View brief v${latestBrief.version}` : "Project brief"}
             </Link>
+            <ProjectActions
+              projectId={project.id}
+              title={project.title}
+              description={project.description}
+            />
           </div>
         </div>
 

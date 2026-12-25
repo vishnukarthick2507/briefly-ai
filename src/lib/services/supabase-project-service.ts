@@ -1,5 +1,5 @@
 import type { Project } from "@/types";
-import type { ProjectService } from "@/lib/services/project-service";
+import type { ProjectService, UpdateProjectInput } from "@/lib/services/project-service";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -25,6 +25,17 @@ export const supabaseProjectService: ProjectService = {
     return request<Project>("/api/projects", {
       method: "POST",
       body: JSON.stringify(input),
+    });
+  },
+  async updateProject(projectId: string, input: UpdateProjectInput) {
+    return request<Project>(`/api/projects/${projectId}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    });
+  },
+  async deleteProject(projectId: string) {
+    await request<{ id: string; deleted: boolean }>(`/api/projects/${projectId}`, {
+      method: "DELETE",
     });
   },
   async analyzeProject(projectId) {

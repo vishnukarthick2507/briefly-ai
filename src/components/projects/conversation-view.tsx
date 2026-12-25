@@ -1,15 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { LucideIcon } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
 import {
   MessageCircleQuestion,
-  Send,
   Loader2,
-  ShieldAlert,
   UserCheck,
-  UserX,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +12,6 @@ import { Card, SectionHeader } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useProjects } from "@/lib/providers/project-provider";
-import { usePathname, useSearchParams } from "next/navigation";
 
 // Message role types
 type MessageRole = "client" | "admin" | "developer" | "ai";
@@ -39,11 +33,9 @@ interface ConversationViewProps {
 
 function MessageBubble({
   message,
-  currentUserRole,
   isCurrentUser,
 }: {
   message: Message;
-  currentUserRole: string;
   isCurrentUser: boolean;
 }) {
   return (
@@ -87,8 +79,6 @@ function MessageBubble({
 export function ConversationView({ projectId }: ConversationViewProps) {
   const { ready, projects } = useProjects();
   const project = projects.find((p) => p.id === projectId);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { toast } = useToast();
 
   // Message state
@@ -98,7 +88,6 @@ export function ConversationView({ projectId }: ConversationViewProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [hasViewedConversation, setHasViewedConversation] = useState(false);
 
   // Fetch messages from the real API
   async function loadMessages() {
@@ -140,7 +129,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
       }
 
       const role = profile.role;
-      let query: any = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
+      let query = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
 
       // Determine what messages user can see based on role
       if (role === "client") {
@@ -307,7 +296,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
       if (projError || !projectData) return [];
 
       const role = profile.role;
-      let query: any = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
+      let query = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
 
       // Determine what messages user can see based on role
       if (role === "client") {
@@ -348,7 +337,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
       if (!unreadMessages || unreadMessages.length === 0) return;
 
       // Mark each as read in message_read_state
-      const readStates = unreadMessages.map((msg: any) => ({
+      const readStates = unreadMessages.map((msg) => ({
         project_id: projectId,
         user_id: user.id,
         message_id: msg.id,
@@ -362,8 +351,6 @@ export function ConversationView({ projectId }: ConversationViewProps) {
           .upsert(state, { onConflict: "project_id,user_id,message_id" });
       }
 
-      // Update unread count
-      setUnreadCount(0);
     } catch (err) {
       console.error("markMessagesAsRead error:", err);
     }
@@ -390,7 +377,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
         .eq("project_id", projectId)
         .eq("user_id", user.id);
 
-      const readIds = new Set((readStates || []).map((r: any) => r.message_id));
+      const readIds = new Set((readStates || []).map((r) => r.message_id));
       const unread = (count || 0) - readIds.size;
       setUnreadCount(Math.max(0, unread));
     } catch (err) {
@@ -400,16 +387,31 @@ export function ConversationView({ projectId }: ConversationViewProps) {
 
   // Initial load
   useEffect(() => {
-    fetchMessages().then(setMessages);
-    fetchUnreadCount();
+    let active = true;
+    async function initialLoad() {
+      const loaded = await fetchMessages();
+      if (!active) return;
+      setMessages(loaded);
+      await fetchUnreadCount();
+    }
+    void initialLoad();
+    return () => {
+      active = false;
+    };
   }, [projectId]);
 
   // Mark as read when conversation is viewed
   useEffect(() => {
-    if (project && ready && messages.length > 0) {
-      setHasViewedConversation(true);
-      markMessagesAsRead();
+    if (!project || !ready || messages.length === 0) return;
+    let active = true;
+    async function markRead() {
+      await markMessagesAsRead();
+      if (active) setUnreadCount(0);
     }
+    void markRead();
+    return () => {
+      active = false;
+    };
   }, [messages.length, project, ready]);
 
   // Poll for new messages every 3 seconds when tab is visible
@@ -421,11 +423,12 @@ export function ConversationView({ projectId }: ConversationViewProps) {
     let isPaused = false;
 
     // Run once immediately to set baseline
-    fetchMessages().then((msgs) => {
+    void (async () => {
+      const msgs = await fetchMessages();
       if (msgs.length > 0) {
         latestMessageId = msgs[msgs.length - 1].id;
       }
-    });
+    })();
 
     function fetchNewMessages() {
       if (isPaused) return;
@@ -513,7 +516,6 @@ export function ConversationView({ projectId }: ConversationViewProps) {
               <MessageBubble
                 key={message.id}
                 message={message}
-                currentUserRole={userRole ?? "client"}
                 isCurrentUser={message.role === (userRole ?? "client")}
               />
             ))}
@@ -591,7 +593,6 @@ export function ConversationView({ projectId }: ConversationViewProps) {
             <MessageBubble
               key={message.id}
               message={message}
-              currentUserRole={userRole ?? "admin"}
               isCurrentUser={message.role === (userRole ?? "admin")}
             />
           ))}

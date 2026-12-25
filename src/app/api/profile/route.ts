@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
-import { route, requireUser, dbError, parseJson } from "@/lib/server/api";
 import { z } from "zod";
-import { profileUpdateSchema } from "@/lib/workflow/schemas";
-
+import { route, requireUser, dbError, parseJson } from "@/lib/server/api";
 // GET current user's profile
-export const GET = route(async (request: Request) => {
+export const GET = route(async () => {
   const ctx = await requireUser();
   const { data, error } = await ctx.supabase
     .from("profiles")

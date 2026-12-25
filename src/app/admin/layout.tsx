@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AdminProfileDropdown } from "@/components/layout/admin-profile-dropdown";
@@ -10,6 +11,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return <>{children}</>;
   }
+
+  // Session checks must run per request, never during static prerendering.
+  await connection();
 
   // /admin/login is the public entry point for the admin portal.
   // The proxy forwards the request path so this layout can skip its auth guard there.

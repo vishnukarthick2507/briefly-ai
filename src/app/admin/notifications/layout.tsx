@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -15,6 +16,9 @@ export default async function AdminNotificationsLayout({
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return <>{children}</>;
   }
+
+  // Session checks must run per request, never during static prerendering.
+  await connection();
 
   let userId: string | null = null;
   let role: string | null = null;

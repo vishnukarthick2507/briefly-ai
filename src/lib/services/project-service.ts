@@ -14,10 +14,17 @@ import type {
  * replace it later and translate these calls to the documented Route Handlers
  * (`/api/projects`, `/api/projects/:id/...`) without changing UI components.
  */
+export interface UpdateProjectInput {
+  title?: string;
+  description?: string;
+}
+
 export interface ProjectService {
   listProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | null>;
   createProject(input: CreateProjectInput): Promise<Project>;
+  updateProject(projectId: string, input: UpdateProjectInput): Promise<Project>;
+  deleteProject(projectId: string): Promise<void>;
   analyzeProject(projectId: string): Promise<Project>;
   submitProject(projectId: string, input: SubmitProjectInput): Promise<Project>;
   updateRequirement(

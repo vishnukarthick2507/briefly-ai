@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Lock, Mail, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/navigation/logo";
 import { Button } from "@/components/ui/button";
@@ -19,7 +18,6 @@ interface AdminLoginViewProps {
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function AdminLoginView({ nextPath, authError }: AdminLoginViewProps) {
-  const router = useRouter();
   const { toast } = useToast();
   const destination = nextPath ?? "/admin";
 

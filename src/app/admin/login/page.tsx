@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { AdminLoginView } from "@/components/auth/admin-login-view";
-import { DemoCredentialsCard } from "@/components/auth/demo-credentials-card";
 
 export const instant = false;
 
@@ -24,9 +23,6 @@ export default async function AdminLoginPage({
 }) {
   const params = await searchParams;
   return (
-    <>
-      <DemoCredentialsCard />
-      <AdminLoginView nextPath={safeNext(params.next)} authError={params.error} />
-    </>
+    <AdminLoginView nextPath={safeNext(params.next)} authError={params.error} />
   );
 }

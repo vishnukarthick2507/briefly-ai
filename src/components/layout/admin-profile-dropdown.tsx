@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 
 export function AdminProfileDropdown() {
+  const router = useRouter();
   const [showProfile, setShowProfile] = useState(false);
 
   const handleLogout = async () => {
@@ -17,7 +19,7 @@ export function AdminProfileDropdown() {
     } catch {
       // Navigation still clears the admin screen if the request fails.
     }
-    window.location.href = "/admin/login";
+    router.push("/admin/login");
   };
 
   return (

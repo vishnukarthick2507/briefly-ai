@@ -3,6 +3,32 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { countAdminProjects } from "@/lib/admin-dashboard";
+import type { ProjectStatus } from "@/types";
+
+interface AdminProjectRow {
+  id?: string;
+  title?: string | null;
+  status?: string | null;
+  clientName?: string | null;
+  assignedDeveloperId?: string | null;
+}
+
+interface RecentProject {
+  id: string;
+  title: string;
+  status: string;
+  clientName: string;
+}
+
+interface AdminProjectResponse {
+  success: boolean;
+  data?: AdminProjectRow[];
+}
+
+interface AdminClientResponse {
+  success: boolean;
+  data?: { clients?: unknown[]; total?: number };
+}
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState({
@@ -13,47 +39,69 @@ export default function AdminDashboardPage() {
     projectsCompleted: 0,
     projectsUnassigned: 0,
   });
-  const [recentProjects, setRecentProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setLoading(true);
-    setError(null);
-    Promise.all([
-      fetch("/api/admin/clients?pageSize=1").then((r) => r.json()),
-      fetch("/api/admin/projects").then((r) => r.json()),
-    ]).then(([clientResp, projectResp]) => {
-      if (clientResp.success && projectResp.success) {
-        const clients = clientResp.data.clients ?? [];
-        const projects = projectResp.data ?? [];
-        const counts = countAdminProjects(projects);
+    let cancelled = false;
 
-        setStats({
-          totalClients: clientResp.data.total ?? clients.length,
-          totalProjects: counts.total,
-          projectsAwaitingReview: counts.pending,
-          projectsInProgress: counts.inProgress,
-          projectsCompleted: counts.completed,
-          projectsUnassigned: counts.unassigned,
-        });
+    async function loadDashboard() {
+      try {
+        const responses = await Promise.all([
+          fetch("/api/admin/clients?pageSize=1").then((r) => r.json() as Promise<AdminClientResponse>),
+          fetch("/api/admin/projects").then((r) => r.json() as Promise<AdminProjectResponse>),
+        ]);
+        if (cancelled) return;
+        const [clientResp, projectResp] = responses;
+        if (clientResp.success && projectResp.success) {
+          const clients = clientResp.data?.clients ?? [];
+          const projects = projectResp.data ?? [];
+          const counts = countAdminProjects(
+            projects.map((project) => ({
+              status: (project.status ?? "draft") as ProjectStatus,
+              assignedDeveloperId: project.assignedDeveloperId ?? null,
+            })),
+          );
 
-        const recentP = projects.slice(0, 5);
-        setRecentProjects(recentP.map((p: any) => ({
-          id: p.id,
-          title: p.title ?? "Untitled",
-          status: p.status ?? "draft",
-          clientName: p.clientName ?? "Unknown",
-        })));
+          setStats({
+            totalClients: clientResp.data?.total ?? clients.length,
+            totalProjects: counts.total,
+            projectsAwaitingReview: counts.pending,
+            projectsInProgress: counts.inProgress,
+            projectsCompleted: counts.completed,
+            projectsUnassigned: counts.unassigned,
+          });
+
+          setRecentProjects(
+            projects.slice(0, 5).map((p) => ({
+              id: p.id ?? "",
+              title: p.title ?? "Untitled",
+              status: p.status ?? "draft",
+              clientName: p.clientName ?? "Unknown",
+            })),
+          );
+        }
+      } catch (err) {
+        if (!cancelled) {
+          console.error(err);
+          setError("Failed to load dashboard stats.");
+        }
       }
-    }).catch((err) => {
-      console.error(err);
-      setError("Failed to load dashboard stats.");
-    }).finally(() => setLoading(false));
+    }
+
+    void loadDashboard();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   return (
     <div className="mx-auto max-w-6xl p-6 space-y-6">
+      {error ? (
+        <p role="alert" className="rounded-xl border border-rose-400/25 bg-rose-500/10 p-3 text-sm text-rose-100">
+          {error}
+        </p>
+      ) : null}
       <div className="grid grid-cols-2 gap-4 mb-6">
         <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Total Clients</h3>
@@ -103,7 +151,7 @@ export default function AdminDashboardPage() {
           <h3 className="text-sm font-medium text-slate-400 uppercase tracking-wider">Recently Submitted</h3>
           <p className="text-xs text-slate-500">{recentProjects.length} projects</p>
           <ul className="mt-2 text-sm text-slate-500 space-y-1 max-h-40 overflow-y-auto">
-            {recentProjects.map((p: any) => (
+            {recentProjects.map((p) => (
               <li key={p.id}>
                 {p.title} · {p.status} · {new Date().toLocaleDateString()}
               </li>

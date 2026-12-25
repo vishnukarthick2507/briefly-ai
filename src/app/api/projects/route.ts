@@ -6,7 +6,7 @@ import { createProjectSchema } from "@/lib/workflow/schemas";
 import { isAiConfigured } from "@/lib/ai/ai-client";
 import { runAnalysisForProject } from "@/lib/server/analysis-runner";
 import type { AnalysisPipelineInput } from "@/lib/workflow/orchestrator";
-import { AI_RATE_LIMITS, PROJECT_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server/rate-limit";
+import { PROJECT_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server/rate-limit";
 
 export const maxDuration = 120;
 
