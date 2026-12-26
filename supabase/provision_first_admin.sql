@@ -8,8 +8,11 @@
 -- HOW TO USE:
 -- 1. Have the target user sign up via the app (client signup flow).
 --    This creates an auth user and a profile with role='client'.
+--    Hackathon note: with email confirmations disabled, signup confirms the
+--    user immediately. If confirmations are enabled, confirm the email first.
 -- 2. Open Supabase Dashboard -> SQL Editor.
--- 3. Replace '<target_user_email>' below with the user's email.
+-- 3. Replace the target email placeholder in the v_email line below with the
+--    user's exact email address (use Replace All if your editor offers it).
 -- 4. Run this script. It will only succeed if NO admin exists yet.
 -- 5. After running, verify with: SELECT id, email, role FROM profiles WHERE role = 'admin';
 --

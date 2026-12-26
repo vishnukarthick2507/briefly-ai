@@ -474,8 +474,26 @@ export async function loadProjectsByIds(
       .eq("role", "owner"),
   ]);
 
-  for (const result of [requirementsRes, questionsRes, gapsRes, briefsRes, auditRes, submissionsRes, clarificationsRes, projectMembersRes]) {
+  const childResults: Array<[string, { error: { message?: string; code?: string } | null }]> = [
+    ["requirements", requirementsRes],
+    ["questions", questionsRes],
+    ["project_gaps", gapsRes],
+    ["briefs", briefsRes],
+    ["audit_events", auditRes],
+    ["project_submissions", submissionsRes],
+    ["developer_clarification_requests", clarificationsRes],
+    ["project_members", projectMembersRes],
+  ];
+  for (const [table, result] of childResults) {
     if (result.error) {
+      console.error(
+        JSON.stringify({
+          scope: "api",
+          context: `projects.load.${table}`,
+          code: result.error.code,
+          error: (result.error.message ?? "").slice(0, 200),
+        }),
+      );
       throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
     }
   }
@@ -494,6 +512,17 @@ export async function loadProjectsByIds(
       .order("created_at"),
   ]);
   if (answersRes.error || responsesRes.error) {
+    const failure = answersRes.error
+      ? { table: "answers", error: answersRes.error }
+      : { table: "clarification_responses", error: responsesRes.error };
+    console.error(
+      JSON.stringify({
+        scope: "api",
+        context: `projects.load.${failure.table}`,
+        code: failure.error?.code,
+        error: (failure.error?.message ?? "").slice(0, 200),
+      }),
+    );
     throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
   }
 
@@ -513,6 +542,14 @@ export async function loadProjectsByIds(
     .in("id", projectIds)
     .order("updated_at", { ascending: false });
   if (projectRows.error) {
+    console.error(
+      JSON.stringify({
+        scope: "api",
+        context: "projects.load.projects",
+        code: projectRows.error.code,
+        error: (projectRows.error.message ?? "").slice(0, 200),
+      }),
+    );
     throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
   }
 

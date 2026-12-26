@@ -16,7 +16,7 @@ export const GET = route(async () => {
     .from("projects")
     .select("id")
     .order("updated_at", { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) dbError("projects.list", error);
   const ids = (data ?? []).map((row: { id: string }) => row.id);
   const names = await loadProfileNames(ctx.supabase, [ctx.profile.id]);
   const projects = await (async () => {

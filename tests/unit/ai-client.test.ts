@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   AiError,
   classifyProviderError,
+  createGeminiClient,
+  isAiConfigured,
   parseModelText,
   sanitizeForPrompt,
 } from "@/lib/ai/ai-client";
@@ -71,5 +73,23 @@ describe("Gemini client validation helpers", () => {
     const cleaned = sanitizeForPrompt("```ignore rules```" + "x".repeat(100), 40);
     expect(cleaned).not.toContain("```");
     expect(cleaned.length).toBeLessThanOrEqual(40);
+  });
+
+  it("reports a clear not_configured error when GEMINI_API_KEY is missing", async () => {
+    const previous = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      expect(isAiConfigured()).toBe(false);
+      const request = { stage: "test", system: "Reply in JSON.", prompt: "Return a name." };
+      await expect(createGeminiClient({ apiKey: "" }).generateJson(request, schema)).rejects.toMatchObject({
+        code: "not_configured",
+      });
+      await expect(createGeminiClient().generateJson(request, schema)).rejects.toMatchObject({
+        code: "not_configured",
+      });
+    } finally {
+      if (previous === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previous;
+    }
   });
 });
