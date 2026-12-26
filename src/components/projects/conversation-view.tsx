@@ -20,10 +20,20 @@ type MessageRole = "client" | "admin" | "developer" | "ai";
 interface Message {
   id: string;
   role: MessageRole;
+  senderId?: string;
   senderName: string;
   content: string;
   createdAt: string;
   read: boolean;
+}
+
+interface ProjectMessageRow {
+  id: string;
+  project_id: string;
+  sender_id: string;
+  role: "client" | "admin" | "developer";
+  content: string;
+  created_at: string;
 }
 
 // Conversation view props
@@ -87,83 +97,54 @@ export function ConversationView({ projectId }: ConversationViewProps) {
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [readIds, setReadIds] = useState<string[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  // Fetch messages from the real API
+  function mapRow(row: ProjectMessageRow, viewerId: string | null): Message {
+    const senderName =
+      row.sender_id === viewerId
+        ? "You"
+        : row.role === "admin"
+          ? "Admin team"
+          : row.role === "developer"
+            ? "Developer"
+            : "Client";
+    return {
+      id: row.id,
+      role: row.role,
+      senderId: row.sender_id,
+      senderName,
+      content: row.content,
+      createdAt: row.created_at,
+      read: true,
+    };
+  }
+
+  async function fetchMessagesData(): Promise<{ messages: ProjectMessageRow[]; role: string | null; userId: string | null; readMessageIds: string[] }> {
+    const res = await fetch(`/api/projects/${projectId}/messages`, { cache: "no-store" });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(typeof json?.error === "string" ? json.error : "Failed to load messages.");
+    }
+    return {
+      messages: (json.messages ?? []) as ProjectMessageRow[],
+      role: (json.role ?? null) as string | null,
+      userId: (json.userId ?? null) as string | null,
+      readMessageIds: (json.readMessageIds ?? []) as string[],
+    };
+  }
+
+  // Load messages and update all conversation state (used after sending)
   async function loadMessages() {
     if (!project) return;
-
     setIsSending(true);
-
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setMessages([]);
-        setIsSending(false);
-        return;
-      }
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-
-      if (!profile) {
-        setMessages([]);
-        setIsSending(false);
-        return;
-      }
-
-      setUserRole(profile.role);
-
-      // Check project access and fetch messages
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) {
-        setMessages([]);
-        setIsSending(false);
-        return;
-      }
-
-      const role = profile.role;
-      let query = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
-
-      // Determine what messages user can see based on role
-      if (role === "client") {
-        // Clients can see messages in their project
-        query = query.eq("project_id", projectId);
-      } else if (role === "admin") {
-        // Admins can see all messages in authorized projects
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (isProjectOwner || isProjectAdmin) {
-          // Admins see all messages - no additional filter needed
-        } else {
-          setMessages([]);
-          setIsSending(false);
-          return;
-        }
-      } else if (role === "developer") {
-        // Developers can see messages in assigned projects
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (isAssigned || isProjectAdmin) {
-          // Developers in assigned projects see all messages
-        } else {
-          setMessages([]);
-          setIsSending(false);
-          return;
-        }
-      }
-
-      const { data: apiMessages, error } = await query;
-
-      if (error) throw error;
-
-      setMessages(apiMessages || []);
+      const data = await fetchMessagesData();
+      setUserRole(data.role);
+      setCurrentUserId(data.userId);
+      setReadIds(data.readMessageIds);
+      setMessages(data.messages.map((row) => mapRow(row, data.userId)));
     } catch (error) {
       console.error("Error loading messages:", error);
       toast({
@@ -179,88 +160,38 @@ export function ConversationView({ projectId }: ConversationViewProps) {
     }
   }
 
-  // Send message via real API
+  // Send message via the server API (cookie session)
   async function sendMessage() {
     if (!draft.trim() || isSending) return;
-
     setIsSending(true);
-
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setIsSending(false);
-        return;
-      }
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-
-      if (!profile) {
-        setIsSending(false);
-        return;
-      }
-
-      // Check project access and sending permission
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) {
-        setIsSending(false);
-        toast({ title: "Error", description: "Project not found", variant: "error" });
-        return;
-      }
-
-      const userRole = profile.role;
-      let canSend = false;
-
-      if (userRole === "client") {
-        // Clients can send messages in their own project
-        canSend = projectData.user_id === user.id;
-      } else if (userRole === "admin") {
-        // Admins can send messages in authorized projects
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        canSend = isProjectOwner || isProjectAdmin;
-      } else if (userRole === "developer") {
-        // Developers can send messages in assigned projects
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        canSend = isAssigned || isProjectAdmin;
-      }
-
-      if (!canSend) {
-        setIsSending(false);
-        toast({ title: "Access denied", description: "You cannot send messages to this project", variant: "error" });
-        return;
-      }
-
-      // Insert message via supabase directly
-      const { error } = await supabase.from("project_messages").insert({
-        project_id: projectId,
-        sender_id: user.id,
-        role: userRole,
-        content: draft,
+      const res = await fetch(`/api/projects/${projectId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: draft }),
       });
-
-      if (error) throw error;
-
-      // Toast feedback
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          typeof json?.error === "string"
+            ? json.error
+            : json?.error?.message ?? "Failed to send message. Please try again.",
+        );
+      }
+      setDraft("");
       toast({
         title: "Message sent",
         description: "Your message has been sent successfully.",
       });
-
-      // Load updated messages
       await loadMessages();
     } catch (error) {
       console.error("Error sending message:", error);
       toast({
         title: "Error",
-        description: "Failed to send message. Please try again.",
+        description:
+          error instanceof Error && error.message
+            ? error.message
+            : "Failed to send message. Please try again.",
         variant: "error",
       });
     } finally {
@@ -271,148 +202,90 @@ export function ConversationView({ projectId }: ConversationViewProps) {
     }
   }
 
-  // Message fetch function - returns messages array, does not set state
+  // Message fetch function - returns messages array, does not set messages state
   async function fetchMessages(): Promise<Message[]> {
     if (!project) return [];
-
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-      if (!profile) return [];
-
-      setUserRole(profile.role);
-
-      // Check project access
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) return [];
-
-      const role = profile.role;
-      let query = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
-
-      // Determine what messages user can see based on role
-      if (role === "client") {
-        query = query.eq("project_id", projectId);
-      } else if (role === "admin") {
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (!isProjectOwner && !isProjectAdmin) return [];
-      } else if (role === "developer") {
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (!isAssigned && !isProjectAdmin) return [];
-      }
-
-      const { data: apiMessages, error } = await query;
-      if (error) throw error;
-      return apiMessages || [];
+      const data = await fetchMessagesData();
+      setUserRole(data.role);
+      setCurrentUserId(data.userId);
+      setReadIds(data.readMessageIds);
+      return data.messages.map((row) => mapRow(row, data.userId));
     } catch (err) {
       console.error("fetchMessages error:", err);
       return [];
     }
   }
 
-  // Mark messages as read when conversation is viewed
-  async function markMessagesAsRead() {
+  // Mark messages as read via the API
+  async function markMessagesAsRead(messagesList: Message[], viewerId: string | null, existingReadIds: string[]) {
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Get all unread messages for this project
-      const { data: unreadMessages } = await supabase
-        .from("project_messages")
-        .select("id")
-        .eq("project_id", projectId)
-        .neq("sender_id", user.id);
-
-      if (!unreadMessages || unreadMessages.length === 0) return;
-
-      // Mark each as read in message_read_state
-      const readStates = unreadMessages.map((msg) => ({
-        project_id: projectId,
-        user_id: user.id,
-        message_id: msg.id,
-        read_at: new Date().toISOString(),
-      }));
-
-      // Insert or update read states
-      for (const state of readStates) {
-        await supabase
-          .from("message_read_state")
-          .upsert(state, { onConflict: "project_id,user_id,message_id" });
-      }
-
+      if (!viewerId) return [];
+      const unreadIds = messagesList
+        .filter((m) => m.senderId && m.senderId !== viewerId && !existingReadIds.includes(m.id))
+        .map((m) => m.id);
+      if (unreadIds.length === 0) return [];
+      const res = await fetch(`/api/projects/${projectId}/messages/read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds: unreadIds }),
+      });
+      if (!res.ok) return [];
+      return unreadIds;
     } catch (err) {
       console.error("markMessagesAsRead error:", err);
-    }
-  }
-
-  // Fetch unread count for this conversation
-  async function fetchUnreadCount() {
-    try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      // Count messages not sent by current user that don't have a read state
-      const { count } = await supabase
-        .from("project_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", projectId)
-        .neq("sender_id", user.id);
-
-      // Get already read messages
-      const { data: readStates } = await supabase
-        .from("message_read_state")
-        .select("message_id")
-        .eq("project_id", projectId)
-        .eq("user_id", user.id);
-
-      const readIds = new Set((readStates || []).map((r) => r.message_id));
-      const unread = (count || 0) - readIds.size;
-      setUnreadCount(Math.max(0, unread));
-    } catch (err) {
-      console.error("fetchUnreadCount error:", err);
+      return [];
     }
   }
 
   // Initial load
   useEffect(() => {
     let active = true;
+    if (!project) {
+      return () => {
+        active = false;
+      };
+    }
     async function initialLoad() {
-      const loaded = await fetchMessages();
-      if (!active) return;
-      setMessages(loaded);
-      await fetchUnreadCount();
+      try {
+        const data = await fetchMessagesData();
+        if (!active) return;
+        const mapped = data.messages.map((row) => mapRow(row, data.userId));
+        setUserRole(data.role);
+        setCurrentUserId(data.userId);
+        setReadIds(data.readMessageIds);
+        setMessages(mapped);
+        setUnreadCount(
+          mapped.filter((m) => m.senderId && m.senderId !== data.userId && !data.readMessageIds.includes(m.id)).length,
+        );
+      } catch (err) {
+        console.error("fetchMessages error:", err);
+      }
     }
     void initialLoad();
     return () => {
       active = false;
     };
-  }, [projectId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, project]);
 
   // Mark as read when conversation is viewed
   useEffect(() => {
-    if (!project || !ready || messages.length === 0) return;
+    if (!project || !ready || messages.length === 0 || !currentUserId) return;
     let active = true;
     async function markRead() {
-      await markMessagesAsRead();
-      if (active) setUnreadCount(0);
+      const marked = await markMessagesAsRead(messages, currentUserId, readIds);
+      if (active && marked.length > 0) {
+        setReadIds((prev) => Array.from(new Set([...prev, ...marked])));
+        setUnreadCount(0);
+      }
     }
     void markRead();
     return () => {
       active = false;
     };
-  }, [messages.length, project, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length, project, ready, currentUserId]);
 
   // Poll for new messages every 3 seconds when tab is visible
   useEffect(() => {
@@ -441,12 +314,12 @@ export function ConversationView({ projectId }: ConversationViewProps) {
         }
 
         setMessages((prev) => {
-          // Only add messages newer than last known ID
-          const lastId = prev[prev.length - 1]?.id;
-          if (lastId && newMessages[0].id === lastId) return prev;
+          // Only add messages that are not already shown (avoid duplicate keys)
+          const existingIds = new Set(prev.map((m) => m.id));
+          const fresh = newMessages.filter((m) => !existingIds.has(m.id));
+          if (fresh.length === 0) return prev;
           // Prevent adding more than 5 new messages per poll to avoid explosion
-          const toAdd = newMessages.filter((_, idx) => idx < 5);
-          return [...prev, ...toAdd];
+          return [...prev, ...fresh.slice(0, 5)];
         });
 
         // Update latest message ID for next poll

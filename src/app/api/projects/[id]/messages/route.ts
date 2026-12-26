@@ -35,7 +35,7 @@ export async function GET(
     // Check project access
     const { data: project, error: projError } = await supabase
       .from("projects")
-      .select("user_id, status")
+      .select("user_id, status, assigned_developer_id")
       .eq("id", id)
       .maybeSingle();
 
@@ -52,33 +52,22 @@ export async function GET(
       .maybeSingle();
 
     const userRole = profile.role;
-    const isProjectOwner = membership?.role === "owner";
-    const isProjectAdmin = membership?.role === "admin";
-    const isProjectDeveloper = membership?.role === "developer";
+    const isProjectOwner = project.user_id === user.id;
+    const isAssignedDeveloper = project.assigned_developer_id === user.id;
 
     // Determine who can read messages
     let canRead = false;
-    let query = supabase.from("project_messages").select("*").eq("project_id", id);
+    const query = supabase.from("project_messages").select("*").eq("project_id", id);
 
-    if (userRole === "client") {
-      // Clients can read messages in their project
+    if (userRole === "admin") {
+      // Admins are not project members. They can read all messages.
       canRead = true;
-      query = query.eq("role", "client").or(`role.eq.admin,role.eq.developer`);
-    } else if (userRole === "admin") {
-      // Admins can read all messages in authorized projects
-      if (isProjectOwner || isProjectAdmin) {
-        canRead = true;
-        // Admins can see all message roles
-      } else {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+    } else if (userRole === "client") {
+      // Clients can read messages in their own project only.
+      canRead = isProjectOwner || Boolean(membership);
     } else if (userRole === "developer") {
-      // Developers can read messages in assigned projects
-      if (isProjectDeveloper || isProjectAdmin) {
-        canRead = true;
-      } else {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      // Developers can read messages in assigned projects only.
+      canRead = isAssignedDeveloper || membership?.role === "owner" || membership?.role === "editor";
     }
 
     if (!canRead) {
@@ -89,7 +78,19 @@ export async function GET(
 
     if (error) throw error;
 
-    return NextResponse.json({ success: true, messages });
+    const { data: readRows } = await supabase
+      .from("message_read_state")
+      .select("message_id")
+      .eq("project_id", id)
+      .eq("user_id", user.id);
+
+    return NextResponse.json({
+      success: true,
+      messages,
+      role: userRole,
+      userId: user.id,
+      readMessageIds: (readRows ?? []).map((row: { message_id: string }) => row.message_id),
+    });
   } catch (error) {
     return dbError("messages/get", error as { message?: string; code?: string });
   }
@@ -142,24 +143,17 @@ export async function POST(
 
     // Determine if user can send messages
     let canSend = false;
-    let allowedRoles: string[] = [];
 
     if (userRole === "client") {
-      // Clients can send messages in their project
-      canSend = project.user_id === user.id; // Only project owner/client
-      allowedRoles = ["client", "admin", "developer"];
+      // Clients can send messages in their own project
+      canSend = project.user_id === user.id || Boolean(membership);
     } else if (userRole === "admin") {
-      // Admins can send messages in authorized projects
-      if (membership?.role === "owner" || membership?.role === "admin") {
-        canSend = true;
-        allowedRoles = ["admin", "client", "developer"];
-      } else {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      // Admins are not project members. They can send messages to any project.
+      canSend = true;
     } else if (userRole === "developer") {
-      // Developers can send messages in assigned projects
+      // Developers can send messages in assigned projects only
       const isAssigned = project.assigned_developer_id === user.id;
-      if (isAssigned || membership?.role === "admin") {
+      if (isAssigned) {
         canSend = true;
       } else {
         return NextResponse.json({ error: "Forbidden - not assigned to this project" }, { status: 403 });
