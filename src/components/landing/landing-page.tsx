@@ -216,24 +216,9 @@ export function LandingPage() {
                   Try Demo Without Login
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
-                <Link
-                  href="/login?demo=customer"
-                  className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
-                >
-                  Customer Demo Login
-                </Link>
-                <Link
-                  href="/admin/login?demo=admin"
-                  className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
-                >
-                  Admin Demo Login
-                </Link>
               </div>
               <p className="mt-4 text-xs text-slate-500">
-                Demo credentials — Customer: demo.customer@briefly.ai / Demo123! · Admin: demo.admin@briefly.ai / Demo123!
-              </p>
-              <p className="mt-4 text-xs text-slate-500">
-                Free to explore. The demo runs entirely in your browser.
+                Free to explore. No account needed. The demo runs entirely in your browser.
               </p>
 
               <div className="mx-auto mt-10 flex max-w-2xl flex-col items-center justify-center gap-3 border-t border-white/[0.06] pt-7 text-[13px] text-slate-400 sm:flex-row sm:gap-8">
@@ -287,12 +272,12 @@ export function LandingPage() {
                   question, and approve before moving forward.
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <Link href="/projects/new" className={buttonStyles("primary", "md")}>
+                  <Link href="/demo" className={buttonStyles("primary", "md")}>
                     Try the workflow
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
-                  <Link href="/dashboard" className={buttonStyles("secondary", "md")}>
-                    Open demo workspace
+                  <Link href="/login" className={buttonStyles("secondary", "md")}>
+                    Sign in
                   </Link>
                 </div>
               </div>
@@ -608,17 +593,17 @@ export function LandingPage() {
                 </p>
                 <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                   <Link
-                    href="/projects/new"
+                    href="/demo"
                     className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Start Building
+                    Open the demo
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
                   <Link
-                    href="/dashboard"
+                    href="/login"
                     className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Open demo workspace
+                    Sign in
                   </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
@@ -657,7 +642,7 @@ export function LandingPage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard" className="text-slate-400 transition hover:text-white">
+                  <Link href="/demo" className="text-slate-400 transition hover:text-white">
                     Demo workspace
                   </Link>
                 </li>

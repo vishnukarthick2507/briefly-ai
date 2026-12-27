@@ -119,7 +119,7 @@ export function DemoWorkspaceLayout({ children }: { children: ReactNode }) {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-2 text-xs font-medium text-amber-200">
           <span>PUBLIC DEMO – READ ONLY</span>
           <Link href="/login" className="text-amber-100 underline hover:text-white">
-            Customer Demo Login
+            Sign in
           </Link>
         </div>
         <Link

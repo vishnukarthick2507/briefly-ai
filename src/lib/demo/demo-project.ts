@@ -62,14 +62,14 @@ const brief: Brief = {
 const activity: ActivityEvent[] = [
   { id: "act-1", projectId: "demo", type: "project_created", title: "Project created", detail: "Demo project created for evaluation.", createdAt: "2026-12-18T09:00:00.000Z", actorName: "Demo" },
   { id: "act-2", projectId: "demo", type: "analysis_completed", title: "Analysis completed", detail: "4 agents extracted 8 requirements and 5 questions.", createdAt: "2026-12-18T09:10:00.000Z", actorName: "AI" },
-  { id: "act-3", projectId: "demo", type: "answer_submitted", title: "Answer submitted", detail: "Client answered payment provider question.", createdAt: "2026-12-19T10:00:00.000Z", actorName: "Accept Customer A" },
-  { id: "act-4", projectId: "demo", type: "requirement_approved", title: "Requirement approved", detail: "REQ-001 approved.", createdAt: "2026-12-19T11:00:00.000Z", actorName: "Accept Customer A" },
+  { id: "act-3", projectId: "demo", type: "answer_submitted", title: "Answer submitted", detail: "Client answered payment provider question.", createdAt: "2026-12-19T10:00:00.000Z", actorName: "Demo Customer" },
+  { id: "act-4", projectId: "demo", type: "requirement_approved", title: "Requirement approved", detail: "REQ-001 approved.", createdAt: "2026-12-19T11:00:00.000Z", actorName: "Demo Customer" },
   { id: "act-5", projectId: "demo", type: "brief_generated", title: "Brief generated", detail: "Project brief v1 generated.", createdAt: "2026-12-20T09:00:00.000Z", actorName: "AI" },
-  { id: "act-6", projectId: "demo", type: "clarification_requested", title: "Clarification requested", detail: "Developer requested launch city confirmation.", createdAt: "2026-12-20T09:30:00.000Z", actorName: "Accept Admin" },
+  { id: "act-6", projectId: "demo", type: "clarification_requested", title: "Clarification requested", detail: "Developer requested launch city confirmation.", createdAt: "2026-12-20T09:30:00.000Z", actorName: "Demo Admin" },
 ];
 
 const clarifications: DeveloperClarification[] = [
-  { id: "clar-1", projectId: "demo", requestedBy: "admin", requestedByName: "Accept Admin", subject: "Launch city confirmation", message: "Please confirm the first launch city and payment provider.", status: "responded", createdAt: "2026-12-20T09:30:00.000Z", respondedAt: "2026-12-20T10:00:00.000Z", responses: [{ id: "resp-1", message: "Austin first. Use Stripe for card payments.", respondedBy: "customer", respondedByName: "Accept Customer A", createdAt: "2026-12-20T10:00:00.000Z" }] },
+  { id: "clar-1", projectId: "demo", requestedBy: "admin", requestedByName: "Demo Admin", subject: "Launch city confirmation", message: "Please confirm the first launch city and payment provider.", status: "responded", createdAt: "2026-12-20T09:30:00.000Z", respondedAt: "2026-12-20T10:00:00.000Z", responses: [{ id: "resp-1", message: "Austin first. Use Stripe for card payments.", respondedBy: "customer", respondedByName: "Demo Customer", createdAt: "2026-12-20T10:00:00.000Z" }] },
 ];
 
 export const DEMO_PROJECT: Project = {

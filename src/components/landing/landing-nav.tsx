@@ -43,8 +43,8 @@ export function LandingNav() {
           >
             Sign in
           </Link>
-          <Link href="/projects/new" className={buttonStyles("primary", "md")}>
-            Start Building
+          <Link href="/demo" className={buttonStyles("primary", "md")}>
+            Open Demo
           </Link>
         </div>
 
@@ -82,11 +82,11 @@ export function LandingNav() {
               Sign in
             </Link>
             <Link
-              href="/projects/new"
+              href="/demo"
               onClick={() => setOpen(false)}
               className={buttonStyles("primary", "md")}
             >
-              Start Building
+              Open Demo
             </Link>
           </div>
         </div>
