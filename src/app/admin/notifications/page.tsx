@@ -91,38 +91,38 @@ export default function AdminNotificationsPage() {
       ) : null}
       {!loading && !error ? (
         <div className="w-full min-w-0 max-w-full overflow-x-auto rounded-xl border border-white/10">
-          <table className="w-full min-w-[1120px] text-sm">
+          <table className="w-full min-w-[760px] text-xs sm:text-sm">
             <thead className="bg-white/5 text-slate-300">
               <tr>
-                <th className="p-3 text-left">Type</th>
-                <th className="p-3 text-left">Recipient</th>
-                <th className="p-3 text-left">Subject</th>
-                <th className="p-3 text-left">Status</th>
-                <th className="p-3 text-left">Attempts</th>
+                <th className="p-2 text-left">Type</th>
+                <th className="p-2 text-left">Recipient</th>
+                <th className="p-2 text-left">Subject</th>
+                <th className="p-2 text-left">Status</th>
+                <th className="p-2 text-left">Attempts</th>
                 <th className="p-3 text-left whitespace-nowrap">Created (UTC)</th>
                 <th className="p-3 text-left whitespace-nowrap">Sent (UTC)</th>
-                <th className="p-3 text-left">Error</th>
-                <th className="p-3 text-left"></th>
+                <th className="p-2 text-left">Error</th>
+                <th className="p-2 text-left"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.id} className="border-t border-white/5">
-                  <td className="p-3 text-white">{row.type}</td>
-                  <td className="p-3 break-words text-slate-300">{row.recipient_email}</td>
-                  <td className="p-3 break-words text-slate-300">{row.subject}</td>
-                  <td className="p-3 text-slate-300">{row.status}</td>
-                  <td className="p-3 text-slate-400">{row.attempts}</td>
-                  <td className="p-3">
+                  <td className="p-2 text-white">{row.type}</td>
+                  <td className="p-2 break-words text-slate-300">{row.recipient_email}</td>
+                  <td className="p-2 break-words text-slate-300">{row.subject}</td>
+                  <td className="p-2 text-slate-300">{row.status}</td>
+                  <td className="p-2 text-slate-400">{row.attempts}</td>
+                  <td className="p-2">
                     <Timestamp value={row.created_at} />
                   </td>
-                  <td className="p-3">
+                  <td className="p-2">
                     <Timestamp value={row.sent_at} />
                   </td>
-                  <td className="max-w-xs whitespace-normal break-words p-3 text-slate-500">
+                  <td className="max-w-[180px] whitespace-normal break-words p-2 text-slate-500">
                     {row.last_error ?? "—"}
                   </td>
-                  <td className="p-3">
+                  <td className="p-2">
                     {row.status !== "sent" ? (
                       <button
                         type="button"

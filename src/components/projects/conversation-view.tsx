@@ -37,8 +37,21 @@ interface ProjectMessageRow {
 }
 
 // Conversation view props
+interface DemoMessage {
+  id: string;
+  role: MessageRole;
+  senderName: string;
+  content: string;
+  createdAt: string;
+}
+
 interface ConversationViewProps {
   projectId: string;
+  projectTitle?: string;
+  assignedDeveloperName?: string | null;
+  assignedDeveloperId?: string | null;
+  readOnly?: boolean;
+  demoMessages?: DemoMessage[];
 }
 
 function MessageBubble({
@@ -72,13 +85,13 @@ function MessageBubble({
         </Badge>
       </div>
       <div className="flex-1 min-w-0">
-        <p className={cn("text-sm font-medium", message.role === "client" ? "text-slate-900" : message.role === "admin" ? "text-white" : message.role === "developer" ? "text-white" : "text-slate-900")}>
+        <p className={cn("text-sm font-medium", message.role === "client" ? "text-slate-100" : "text-white")}>
           {message.senderName}
         </p>
-        <p className={cn("mt-1 text-[12px] leading-relaxed", message.role === "client" ? "text-slate-500/70" : message.role === "admin" ? "text-white/80" : message.role === "developer" ? "text-white/80" : "text-slate-400/80")}>
+        <p className={cn("mt-1 text-[12px] leading-relaxed", message.role === "client" ? "text-slate-200/90" : "text-white/80")}>
           {message.content}
         </p>
-        <p className={cn("mt-1 text-[10px]", message.role === "client" ? "text-slate-500/70" : message.role === "admin" ? "text-violet-300/70" : message.role === "developer" ? "text-violet-300/70" : "text-slate-400/60")}>
+        <p className={cn("mt-1 text-[10px]", message.role === "client" ? "text-slate-400/80" : "text-violet-300/70")}>
           {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
         </p>
       </div>
@@ -86,13 +99,28 @@ function MessageBubble({
   );
 }
 
-export function ConversationView({ projectId }: ConversationViewProps) {
+export function ConversationView({ projectId, projectTitle, assignedDeveloperName, assignedDeveloperId, readOnly, demoMessages }: ConversationViewProps) {
   const { ready, projects } = useProjects();
   const project = projects.find((p) => p.id === projectId);
+  const resolvedTitle = projectTitle ?? project?.title;
+  const resolvedDeveloperName = assignedDeveloperName ?? project?.assignedDeveloperName;
+  void assignedDeveloperId;
   const { toast } = useToast();
 
   // Message state
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() =>
+    demoMessages && demoMessages.length > 0
+      ? demoMessages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          senderId: undefined,
+          senderName: m.senderName,
+          content: m.content,
+          createdAt: m.createdAt,
+          read: true,
+        }))
+      : [],
+  );
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -162,6 +190,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
 
   // Send message via the server API (cookie session)
   async function sendMessage() {
+    if (readOnly) return;
     if (!draft.trim() || isSending) return;
     setIsSending(true);
     try {
@@ -246,6 +275,11 @@ export function ConversationView({ projectId }: ConversationViewProps) {
         active = false;
       };
     }
+    if (demoMessages && demoMessages.length > 0) {
+      return () => {
+        active = false;
+      };
+    }
     async function initialLoad() {
       try {
         const data = await fetchMessagesData();
@@ -289,7 +323,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
 
   // Poll for new messages every 3 seconds when tab is visible
   useEffect(() => {
-    if (!project || !ready) return;
+    if (!project || !ready || (demoMessages && demoMessages.length > 0)) return;
 
     let intervalId: NodeJS.Timeout | null = null;
     let latestMessageId: string | null = null;
@@ -373,7 +407,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
       <div className="min-h-[500px]">
         <SectionHeader
           eyebrow="Client conversation"
-          title={project.title}
+          title={resolvedTitle ?? project.title}
           description="Project discussion with our team"
           action={
             <Badge
@@ -421,13 +455,13 @@ export function ConversationView({ projectId }: ConversationViewProps) {
                   }
                 }}
                 placeholder="Type a message…"
-                disabled={isSending}
+                disabled={isSending || !!readOnly}
                 className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
                 aria-label="Type a message"
               />
               <Button
                 type="submit"
-                disabled={!draft.trim() || isSending}
+                disabled={!draft.trim() || isSending || !!readOnly}
                 className="rounded-border py-2 px-4"
               >
                 {isSending ? "Sending…" : "Send"}
@@ -444,8 +478,8 @@ export function ConversationView({ projectId }: ConversationViewProps) {
     <div className="min-h-[500px]">
       <SectionHeader
         eyebrow="Project conversation"
-        title={project.title}
-        description="Client discussion and internal team coordination"
+        title={resolvedTitle ?? project.title}
+        description="Client discussion with the project team"
         action={
           <Badge
             tone="violet"
@@ -500,14 +534,14 @@ export function ConversationView({ projectId }: ConversationViewProps) {
                     sendMessage();
                   }
                 }}
-                placeholder={userRole === "admin" || userRole === "developer" ? "Internal team message..." : "Type a message…"}
-                disabled={isSending}
+                placeholder={userRole === "admin" || userRole === "developer" ? "Type a message to the client…" : "Type a message…"}
+                disabled={isSending || !!readOnly}
                 className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
                 aria-label="Type a message"
               />
               <Button
                 type="submit"
-                disabled={!draft.trim() || isSending}
+                disabled={!draft.trim() || isSending || !!readOnly}
                 className="rounded-border py-2 px-4"
               >
                 {isSending ? "Sending…" : "Send"}
@@ -523,8 +557,7 @@ export function ConversationView({ projectId }: ConversationViewProps) {
               Assigned developer
             </p>
             <p className="mt-1 text-slate-300">
-              {project.assignedDeveloperName || "Not assigned yet"}
-              {project.assignedDeveloperId ? ` (${project.assignedDeveloperId})` : ""}
+              {resolvedDeveloperName || "Not assigned yet"}
             </p>
             <p className="mt-2 text-violet-300/50 text-xs">
               Assign a developer to enable client delegation.

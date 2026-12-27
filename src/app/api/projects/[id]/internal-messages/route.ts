@@ -119,13 +119,16 @@ export async function POST(
 
     const { content } = validation.data;
 
+    // The message is addressed to the other side of the admin/developer team.
+    const recipientRole = isAdmin ? "developer" : "admin";
+
     // Insert internal message
     const { data, error } = await supabase
       .from("internal_team_messages")
       .insert({
         project_id: id,
         sender_id: user.id,
-        recipient_role: profile.role,
+        recipient_role: recipientRole,
         content,
       })
       .select()
@@ -134,7 +137,6 @@ export async function POST(
     if (error) throw error;
 
     // Notify the other party (admin or developer)
-    const recipientRole = isAdmin ? "developer" : "admin";
     try {
       await supabase.rpc("append_audit_event", {
         p_project_id: id,

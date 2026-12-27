@@ -39,7 +39,7 @@ export function RequirementsView() {
 
   if (!ready) return <PageSkeleton />;
 
-  const project = projects.find((item) => item.id === params.id);
+  const project = projects.find((item) => item.id === (params.id ?? "demo"));
   if (!project) return <ProjectMissing />;
 
   const counts = {

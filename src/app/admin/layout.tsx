@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
+import { AdminMobileNav } from "@/components/layout/admin-mobile-nav";
 import { AdminProfileDropdown } from "@/components/layout/admin-profile-dropdown";
 
 export const instant = false;
@@ -55,12 +56,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="relative min-h-screen bg-[#060711] text-slate-100">
-      {/* Admin Sidebar */}
-      <div className="fixed inset-y-0 left-0 z-40 flex flex-col w-64 border-r border-white/[0.06] bg-[#080a15]/95 sm:block">
+      {/* Admin Sidebar (desktop only) */}
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col border-r border-white/[0.06] bg-[#080a15]/95">
         <AdminSidebar />
       </div>
 
-      <div className="ml-64 p-6 flex-1 overflow-y-auto">
+      <div className="lg:ml-64 p-4 lg:p-6 flex-1 overflow-y-auto">
+        <div className="mb-4 lg:hidden">
+          <AdminMobileNav />
+        </div>
         <div className="flex items-center justify-end mb-6 relative">
           <AdminProfileDropdown />
         </div>

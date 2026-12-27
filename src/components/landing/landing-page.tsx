@@ -210,20 +210,28 @@ export function LandingPage() {
 
               <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link
-                  href="/projects/new"
+                  href="/demo"
                   className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                 >
-                  Start Building
+                  Try Demo Without Login
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
-                <a
-                  href="#workflow"
+                <Link
+                  href="/login?demo=customer"
                   className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
                 >
-                  Explore Workflow
-                  <ArrowDown className="size-4 text-slate-400" aria-hidden />
-                </a>
+                  Customer Demo Login
+                </Link>
+                <Link
+                  href="/admin/login?demo=admin"
+                  className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
+                >
+                  Admin Demo Login
+                </Link>
               </div>
+              <p className="mt-4 text-xs text-slate-500">
+                Demo credentials — Customer: demo.customer@briefly.ai / Demo123! · Admin: demo.admin@briefly.ai / Demo123!
+              </p>
               <p className="mt-4 text-xs text-slate-500">
                 Free to explore. The demo runs entirely in your browser.
               </p>

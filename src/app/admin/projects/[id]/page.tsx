@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminProjectDetail } from "@/types";
 import { ConversationView } from "@/components/projects/conversation-view";
+import { InternalMessagesPanel } from "@/components/projects/internal-messages-panel";
 import { ProjectProvider } from "@/lib/providers/project-provider";
 
 interface DeveloperOption {
@@ -23,6 +24,9 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [downloading, setDownloading] = useState(false);
+  const [clarificationSubject, setClarificationSubject] = useState("");
+  const [clarificationMessage, setClarificationMessage] = useState("");
+  const [requestingClarification, setRequestingClarification] = useState(false);
 
   function applyDetail(next: AdminProjectDetail) {
     setDetail(next);
@@ -134,6 +138,29 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
     await refreshDetail(id);
   }
 
+  async function requestClarification() {
+    if (!id || !clarificationSubject.trim() || !clarificationMessage.trim()) return;
+    setRequestingClarification(true);
+    try {
+      const response = await fetch(`/api/admin/projects/${id}/clarifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subject: clarificationSubject, message: clarificationMessage }),
+      });
+      const json = await response.json().catch(() => null);
+      if (!response.ok || !json?.success) {
+        setActionMessage(json?.error?.message ?? "The clarification could not be requested.");
+        return;
+      }
+      setClarificationSubject("");
+      setClarificationMessage("");
+      setActionMessage("Clarification requested.");
+      await refreshDetail(id);
+    } finally {
+      setRequestingClarification(false);
+    }
+  }
+
   async function handleDownloadPDF() {
     if (!id) return;
     setDownloading(true);
@@ -219,12 +246,19 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
       <section className="rounded-xl border border-white/10 p-4">
         <h2 className="mb-2 text-lg font-medium text-white">Actions</h2>
         <div className="flex flex-wrap gap-3">
-          <button onClick={() => void decide("accepted")} className="rounded-lg bg-emerald-600 px-4 py-2 text-white">
-            Accept
-          </button>
-          <button onClick={() => void decide("rejected")} className="rounded-lg bg-rose-600 px-4 py-2 text-white">
-            Reject
-          </button>
+          {detail.summary.status === "submitted_for_review" ||
+          (detail.summary.status === "developer_clarification_required" && detail.summary.openClarifications === 0) ? (
+            <>
+              <button onClick={() => void decide("accepted")} className="rounded-lg bg-emerald-600 px-4 py-2 text-white">
+                Accept
+              </button>
+              <button onClick={() => void decide("rejected")} className="rounded-lg bg-rose-600 px-4 py-2 text-white">
+                Reject
+              </button>
+            </>
+          ) : (
+            <p className="text-sm text-slate-400">Review actions are available when a submission is awaiting review.</p>
+          )}
           {detail?.summary.briefVersion && (
             <button
               onClick={() => void handleDownloadPDF()}
@@ -316,10 +350,89 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
         </div>
       </section>
 
-      {/* Conversation Section - Added for Phase 2 */}
+      {/* Clarification requests */}
+      <section className="rounded-xl border border-white/10 p-4 space-y-3">
+        <h2 className="text-lg font-medium text-white">Clarification requests</h2>
+        {(detail.clarifications ?? []).length === 0 ? (
+          <p className="text-sm text-slate-400">No clarification requests yet.</p>
+        ) : (
+          <ul className="space-y-3">
+            {detail.clarifications.map((c) => (
+              <li key={c.id} className="rounded-lg bg-white/5 p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-white">{c.subject}</span>
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs text-slate-300">{c.status}</span>
+                </div>
+                <p className="mt-1 text-slate-300 whitespace-pre-wrap">{c.message}</p>
+                {c.responses?.length ? (
+                  <ul className="mt-2 space-y-1 border-l border-white/10 pl-3">
+                    {c.responses.map((r) => (
+                      <li key={r.id} className="text-xs text-slate-400">
+                        <span className="text-slate-200">{r.respondedByName ?? "Client"}:</span> {r.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="space-y-2 border-t border-white/5 pt-3">
+          <input
+            value={clarificationSubject}
+            onChange={(e) => setClarificationSubject(e.target.value)}
+            placeholder="Subject"
+            className="w-full rounded-lg border border-white/10 bg-transparent p-2 text-white"
+          />
+          <textarea
+            value={clarificationMessage}
+            onChange={(e) => setClarificationMessage(e.target.value)}
+            placeholder="Message to the client"
+            rows={3}
+            className="w-full rounded-lg border border-white/10 bg-transparent p-2 text-white"
+          />
+          <button
+            onClick={() => void requestClarification()}
+            disabled={requestingClarification || !clarificationSubject.trim() || !clarificationMessage.trim()}
+            className="rounded-lg bg-violet-600 px-4 py-2 text-white disabled:opacity-50"
+          >
+            {requestingClarification ? "Requesting…" : "Request clarification"}
+          </button>
+        </div>
+      </section>
+
+      {/* Audit history */}
+      <section className="rounded-xl border border-white/10 p-4 space-y-3">
+        <h2 className="text-lg font-medium text-white">Audit history</h2>
+        {(detail.audit ?? []).length === 0 ? (
+          <p className="text-sm text-slate-400">No audit events yet.</p>
+        ) : (
+          <ul className="max-h-80 space-y-2 overflow-y-auto">
+            {detail.audit.map((e) => (
+              <li key={e.id} className="rounded-lg bg-white/5 p-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-white">{e.title}</span>
+                  <span className="text-[10px] text-slate-500">{new Date(e.createdAt).toLocaleString()}</span>
+                </div>
+                <p className="mt-0.5 text-xs text-slate-400">{e.detail}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Internal messages */}
+      {id && <InternalMessagesPanel projectId={id} />}
+
+      {/* Conversation Section */}
       {id && (
         <ProjectProvider>
-          <ConversationView projectId={id} />
+          <ConversationView
+            projectId={id}
+            projectTitle={detail.summary.title}
+            assignedDeveloperName={detail.summary.assignedDeveloperName}
+            assignedDeveloperId={detail.summary.assignedDeveloperId}
+          />
         </ProjectProvider>
       )}
 

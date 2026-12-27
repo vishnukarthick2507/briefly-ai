@@ -47,7 +47,7 @@ interface ProjectContextValue {
   restoreDemoProjects: () => Promise<Project[]>;
 }
 
-const ProjectContext = createContext<ProjectContextValue | null>(null);
+export const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 function sortByUpdated(projects: Project[]): Project[] {
   return [...projects].sort(

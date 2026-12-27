@@ -33,7 +33,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex flex-col w-64 border-r border-white/[0.06] bg-[#080a15]/95 sm:block">
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col w-64 border-r border-white/[0.06] bg-[#080a15]/95">
               <div className="flex h-[64px] items-center justify-between px-4">
         <div className="flex items-center gap-3">
           <span className="text-xl font-semibold text-white">Briefly AI</span>
