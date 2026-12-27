@@ -1,12 +1,16 @@
-import { ApiError, jsonOk, parseJson, requireUser, route } from "@/lib/server/api";
-import { passwordUpdateSchema } from "@/lib/workflow/schemas";
+import { NextResponse } from "next/server";
 
-export const POST = route(async (request: Request) => {
-  const ctx = await requireUser();
-  const body = await parseJson(request, passwordUpdateSchema);
-  const { error } = await ctx.supabase.auth.updateUser({ password: body.password });
-  if (error) {
-    throw new ApiError(400, "VALIDATION_ERROR", "The password could not be updated. Request a new reset link and try again.");
-  }
-  return jsonOk({ updated: true });
-});
+/** Customer password update was removed. Public customers use no password. */
+export function POST() {
+  return NextResponse.json(
+    {
+      success: false,
+      data: null,
+      error: {
+        code: "CUSTOMER_AUTH_REMOVED",
+        message: "Customer passwords are not used. Open the workspace without signing in.",
+      },
+    },
+    { status: 410 },
+  );
+}

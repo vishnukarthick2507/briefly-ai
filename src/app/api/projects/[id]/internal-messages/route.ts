@@ -19,6 +19,9 @@ export async function GET(
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
     }
+    if ((user as { is_anonymous?: boolean }).is_anonymous) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const { id } = await params;
 
@@ -77,6 +80,9 @@ export async function POST(
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
       return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
+    }
+    if ((user as { is_anonymous?: boolean }).is_anonymous) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const { id } = await params;

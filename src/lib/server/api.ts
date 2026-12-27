@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { AiError } from "@/lib/ai/ai-client";
+import { AiError, agentStageLabel } from "@/lib/ai/ai-client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types";
 
@@ -81,7 +81,7 @@ export function errorResponse(error: unknown): NextResponse {
           : error.code === "quota"
             ? 429
             : 502;
-    const message =
+    const baseMessage =
       error.code === "not_configured"
         ? error.message
         : error.code === "timeout"
@@ -89,13 +89,26 @@ export function errorResponse(error: unknown): NextResponse {
           : error.code === "quota"
             ? "The AI provider is busy or the quota is exhausted. Wait a moment and try again."
             : "The AI provider returned an unusable response. No changes were saved. Please try again.";
+    const message = error.stage
+      ? `${agentStageLabel(error.stage)} agent failed. ${baseMessage}`
+      : baseMessage;
+    const details = error.stage
+      ? { stage: error.stage, completedStages: error.completedStages ?? [] }
+      : undefined;
     console.error(
-      JSON.stringify({ scope: "api", error: "ai", code: error.code, message: error.message.slice(0, 300) }),
+      JSON.stringify({
+        scope: "api",
+        error: "ai",
+        code: error.code,
+        stage: error.stage ?? null,
+        completedStages: error.completedStages ?? [],
+        message: error.message.slice(0, 300),
+      }),
     );
     if (error.code === "quota") {
-      return jsonError(429, "RATE_LIMITED", message);
+      return jsonError(429, "RATE_LIMITED", message, details);
     }
-    return jsonError(status, "AI_PROVIDER_ERROR", message);
+    return jsonError(status, "AI_PROVIDER_ERROR", message, details);
   }
   console.error(
     JSON.stringify({
@@ -153,6 +166,8 @@ export interface AuthContext {
   supabase: SupabaseClient;
   user: User;
   profile: Profile;
+  /** True for invisible guest sessions created for public customers. */
+  isAnonymous: boolean;
 }
 
 export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
@@ -167,14 +182,12 @@ export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
   }
 }
 
-/** Derives the user and role from the verified server-side session. */
-export async function requireUser(): Promise<AuthContext> {
-  const supabase = await getSupabaseOrThrow();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
-  }
-  const user = data.user;
+function isAnonymousUser(user: User): boolean {
+  return (user as User & { is_anonymous?: boolean }).is_anonymous === true || !user.email;
+}
+
+async function loadAuthContext(supabase: SupabaseClient, user: User): Promise<AuthContext> {
+  const isAnonymous = isAnonymousUser(user);
   const { data: profileRow } = await supabase
     .from("profiles")
     .select("id, full_name, email, role")
@@ -184,7 +197,7 @@ export async function requireUser(): Promise<AuthContext> {
   const fallbackName =
     (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
     (typeof user.user_metadata?.name === "string" && user.user_metadata.name) ||
-    (user.email ?? "User").split("@")[0];
+    (isAnonymous ? "Guest user" : (user.email ?? "User").split("@")[0]);
 
   const profile: Profile = profileRow
     ? {
@@ -200,7 +213,50 @@ export async function requireUser(): Promise<AuthContext> {
         role: "client",
       };
 
-  return { supabase, user, profile };
+  return { supabase, user, profile, isAnonymous };
+}
+
+/** Derives the user and role from the verified server-side session. */
+export async function requireUser(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+  }
+  return loadAuthContext(supabase, data.user);
+}
+
+/**
+ * Resolves the customer context without asking for an account. If the visitor
+ * has no session yet, an invisible guest session is created. The guest user
+ * has role "client" and every query still runs under Row Level Security, so
+ * one guest can never see another guest's projects.
+ */
+export async function requireCustomer(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow();
+  const { data, error } = await supabase.auth.getUser();
+  if (!error && data.user) {
+    return loadAuthContext(supabase, data.user);
+  }
+
+  const { data: guestData, error: guestError } = await supabase.auth.signInAnonymously({
+    options: { data: { full_name: "Guest user" } },
+  });
+  if (guestError || !guestData.user) {
+    console.error(
+      JSON.stringify({
+        scope: "auth",
+        error: "anonymous_sign_in_failed",
+        message: (guestError?.message ?? "no user returned").slice(0, 200),
+      }),
+    );
+    throw new ApiError(
+      503,
+      "CONFIGURATION_ERROR",
+      "Guest sessions are not enabled on this Supabase project. Enable anonymous sign-ins in Supabase Auth settings.",
+    );
+  }
+  return loadAuthContext(supabase, guestData.user);
 }
 
 export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
@@ -210,10 +266,17 @@ export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
 }
 
 export function requireDeveloper(ctx: AuthContext): void {
+  if (ctx.isAnonymous) {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to do that.");
+  }
   requireRole(ctx, ["developer", "admin"]);
 }
 
 export function requireAdmin(ctx: AuthContext): void {
+  // Guest sessions can never be administrators.
+  if (ctx.isAnonymous) {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to do that.");
+  }
   requireRole(ctx, ["admin"]);
 }
 

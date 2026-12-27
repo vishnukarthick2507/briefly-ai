@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireUser, ApiError } from "@/lib/server/api";
+import { route, requireCustomer, ApiError } from "@/lib/server/api";
 import PDFDocument from "pdfkit";
 
 function safeMapArray<T>(arr: T[] | undefined, mapper: (item: T, index: number) => string): string[] {
@@ -28,7 +28,7 @@ function safeSectionTitle(
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   // Admins can export any authorized project brief. A client can export only
   // a project they own. Other roles and other clients are denied.

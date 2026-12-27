@@ -210,15 +210,22 @@ export function LandingPage() {
 
               <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Link
-                  href="/demo"
+                  href="/projects/new"
                   className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                 >
-                  Try Demo Without Login
+                  Start a project – no sign-up
                   <ArrowRight className="size-4" aria-hidden />
+                </Link>
+                <Link
+                  href="/demo"
+                  className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
+                >
+                  Try Demo Without Login
                 </Link>
               </div>
               <p className="mt-4 text-xs text-slate-500">
-                Free to explore. No account needed. The demo runs entirely in your browser.
+                No account and no password. The real six-agent workflow runs on your idea, and
+                the read-only sample demo stays in your browser.
               </p>
 
               <div className="mx-auto mt-10 flex max-w-2xl flex-col items-center justify-center gap-3 border-t border-white/[0.06] pt-7 text-[13px] text-slate-400 sm:flex-row sm:gap-8">
@@ -272,12 +279,12 @@ export function LandingPage() {
                   question, and approve before moving forward.
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                  <Link href="/demo" className={buttonStyles("primary", "md")}>
-                    Try the workflow
+                  <Link href="/projects/new" className={buttonStyles("primary", "md")}>
+                    Start a project
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
-                  <Link href="/login" className={buttonStyles("secondary", "md")}>
-                    Sign in
+                  <Link href="/demo" className={buttonStyles("secondary", "md")}>
+                    Try the demo
                   </Link>
                 </div>
               </div>
@@ -593,21 +600,21 @@ export function LandingPage() {
                 </p>
                 <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
                   <Link
-                    href="/demo"
+                    href="/projects/new"
                     className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Open the demo
+                    Start a project
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
                   <Link
-                    href="/login"
+                    href="/demo"
                     className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Sign in
+                    Open the demo
                   </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
-                  No account needed for the demo. Your data stays in this browser.
+                  No account needed. Start with your idea, or explore the read-only demo first.
                 </p>
               </div>
             </div>
@@ -647,13 +654,8 @@ export function LandingPage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login" className="text-slate-400 transition hover:text-white">
-                    Sign in
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/signup" className="text-slate-400 transition hover:text-white">
-                    Create an account
+                  <Link href="/admin/login" className="text-slate-400 transition hover:text-white">
+                    Admin login
                   </Link>
                 </li>
               </ul>

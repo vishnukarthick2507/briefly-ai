@@ -1,13 +1,11 @@
 import { loadAdminDetail } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireUser } from "@/lib/server/api";
+import { route, requireAdmin, requireUser } from "@/lib/server/api";
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
-  if (ctx.profile.role !== "admin") {
-    return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "You do not have permission to do that." } }, { status: 403 });
-  }
+  requireAdmin(ctx);
   const detail = await loadAdminDetail(ctx.supabase, id);
   if (!detail) {
     return NextResponse.json({ success: false, data: null, error: { code: "NOT_FOUND", message: "Project not found." } }, { status: 404 });

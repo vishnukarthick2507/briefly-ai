@@ -70,7 +70,7 @@ export function ProjectOverviewView() {
       });
     } catch (error) {
       toast({
-        title: "Analysis failed again",
+        title: "Analysis failed",
         description: error instanceof Error ? error.message : "Please try again in a moment.",
         variant: "error",
       });
@@ -108,6 +108,7 @@ export function ProjectOverviewView() {
   }
 
   const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
+  const lastFailure = project.activity.find((event) => event.type === "analysis_failed");
 
   const base = `/projects/${id}`;
   const active = project.requirements.filter(
@@ -249,9 +250,14 @@ export function ProjectOverviewView() {
               The AI analysis did not finish for this draft.
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-              The project is saved. Run the four analysis agents again to extract requirements,
-              risks and clarification questions. A retry never duplicates existing results.
+              The project is saved. Run the analysis again to extract requirements, risks and
+              clarification questions. A retry never duplicates existing results.
             </p>
+            {lastFailure ? (
+              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-amber-100/70">
+                Last failure: {lastFailure.detail}
+              </p>
+            ) : null}
           </div>
           <Button
             loading={analyzing}

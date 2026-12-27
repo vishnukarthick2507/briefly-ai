@@ -1,30 +1,26 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/projects", "/admin"];
-const AUTH_PAGES = ["/login", "/signup"];
+const ADMIN_PREFIX = "/admin";
+/** Customer workspace paths that get an invisible guest session on first visit. */
+const CUSTOMER_PREFIXES = ["/dashboard", "/projects", "/api/projects"];
 
-/** Helper: is this pathname under a protected prefix? */
-function isProtected(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
+function isUnder(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-/** Next.js 16 Proxy: refreshes the Supabase session cookies and performs an
- * optimistic redirect for unauthenticated page requests. Real authorization is
- * always enforced again in Route Handlers and Row Level Security.
- * When Supabase is not configured the app runs in labelled local demo mode.
- */
+function needsGuestSession(pathname: string): boolean {
+  return CUSTOMER_PREFIXES.some((prefix) => isUnder(pathname, prefix));
+}
 
-/** Exclude /admin/login from the "authenticated users redirect" check.
- * This lets the admin login page load even when the user already has a
- * session, so they can switch from client to admin (or vice versa) in the
- * same browser. The admin layout already skips its role guard for
- * /admin/login via the x-pathname header.
+/**
+ * Next.js 16 Proxy: refreshes the Supabase session cookies, sends guest
+ * visitors into an invisible anonymous session for the customer workspace,
+ * and redirects unauthenticated requests away from /admin.
+ *
+ * Admin authentication is unchanged. Real authorization is always enforced
+ * again in Route Handlers, layouts and Row Level Security.
  */
-const ADMIN_LOGIN_EXCEPTION = "/admin/login";
-
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -58,7 +54,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  let user: { id: string } | null = null;
+  let user: { id: string; is_anonymous?: boolean } | null = null;
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -66,24 +62,27 @@ export async function proxy(request: NextRequest) {
     user = null;
   }
 
-  if (!user && isProtected(pathname) && pathname !== "/admin/login") {
-    const redirectUrl = request.nextUrl.clone();
-    const adminArea = pathname === "/admin" || pathname.startsWith("/admin/");
-    redirectUrl.pathname = adminArea ? "/admin/login" : "/login";
-    redirectUrl.search = `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(redirectUrl);
+  // Customers need no account. Create an invisible guest session the first
+  // time they enter the real workspace. /demo and / never create a session.
+  if (!user && needsGuestSession(pathname)) {
+    try {
+      const { data, error } = await supabase.auth.signInAnonymously({
+        options: { data: { full_name: "Guest user" } },
+      });
+      if (!error && data.user) {
+        user = data.user;
+      }
+    } catch {
+      // If anonymous sign-in is unavailable, route handlers return a clear 503.
+    }
   }
 
-  // ✅ FIX: Allow /admin/login to load even when user is authenticated,
-  // so client↔admin session switching works. Other auth pages still redirect.
-  if (
-    user &&
-    AUTH_PAGES.includes(pathname) &&
-    pathname !== ADMIN_LOGIN_EXCEPTION
-  ) {
+  const adminArea = isUnder(pathname, ADMIN_PREFIX);
+  const adminLogin = pathname === "/admin/login";
+  if (adminArea && !adminLogin && (!user || user.is_anonymous === true)) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = pathname.startsWith("/admin") ? "/admin" : "/dashboard";
-    redirectUrl.search = "";
+    redirectUrl.pathname = "/admin/login";
+    redirectUrl.search = `?next=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(redirectUrl);
   }
 
@@ -92,6 +91,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

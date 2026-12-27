@@ -38,13 +38,13 @@ export function LandingNav() {
 
         <div className="hidden items-center gap-2.5 md:flex">
           <Link
-            href="/login"
+            href="/demo"
             className="rounded-xl px-3.5 py-2 text-[13px] font-medium text-slate-300 transition hover:text-white"
           >
-            Sign in
+            Try Demo
           </Link>
-          <Link href="/demo" className={buttonStyles("primary", "md")}>
-            Open Demo
+          <Link href="/projects/new" className={buttonStyles("primary", "md")}>
+            Start a project
           </Link>
         </div>
 
@@ -75,18 +75,18 @@ export function LandingNav() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-4">
             <Link
-              href="/login"
+              href="/demo"
               onClick={() => setOpen(false)}
               className={buttonStyles("secondary", "md")}
             >
-              Sign in
+              Try Demo
             </Link>
             <Link
-              href="/demo"
+              href="/projects/new"
               onClick={() => setOpen(false)}
               className={buttonStyles("primary", "md")}
             >
-              Open Demo
+              Start a project
             </Link>
           </div>
         </div>

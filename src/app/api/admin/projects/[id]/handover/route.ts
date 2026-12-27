@@ -1,14 +1,12 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
+import { route, parseJson, requireAdmin, requireUser, dbError } from "@/lib/server/api";
 import { notifySubmissionDecision } from "@/lib/server/notifications";
 import { handoverDecisionSchema } from "@/lib/workflow/schemas";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
   const ctx = await requireUser();
-  if (ctx.profile.role !== "admin") {
-    return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "You do not have permission to do that." } }, { status: 403 });
-  }
+  requireAdmin(ctx);
 
   const body = await parseJson(request, handoverDecisionSchema);
 

@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireUser, ApiError } from "@/lib/server/api";
+import { route, requireCustomer, ApiError } from "@/lib/server/api";
 import { isAiConfigured } from "@/lib/ai/ai-client";
 import { runAnalysisForProject } from "@/lib/server/analysis-runner";
 import { AI_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server/rate-limit";
@@ -14,7 +14,7 @@ export const maxDuration = 120;
  */
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   await enforceRateLimit(ctx.user.id, "project-analysis", AI_RATE_LIMITS.projectAnalysis, {
     ip: getClientIp(request),
   });

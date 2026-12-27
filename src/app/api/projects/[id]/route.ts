@@ -1,11 +1,11 @@
 import { assertCanEdit, requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
+import { route, requireCustomer, dbError, ApiError } from "@/lib/server/api";
 import { updateProjectSchema } from "@/lib/workflow/schemas";
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   const names = await loadProfileNames(ctx.supabase, [
     access.row.user_id,
@@ -20,13 +20,47 @@ export const GET = route(async (_request: Request, context: { params: Promise<{ 
 
 export const PATCH = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   // Only editors/owners can edit.
   const { assertCanEdit } = await import("@/lib/server/project-repo");
   assertCanEdit(access);
 
-  const body = await parseJson(request, updateProjectSchema);
+  // Read raw body first so we can reject forbidden admin-only fields that
+  // Zod would otherwise strip silently.
+  const rawText = await request.text();
+  let rawJson: unknown = {};
+  try {
+    rawJson = JSON.parse(rawText);
+  } catch {
+    throw new ApiError(400, "VALIDATION_ERROR", "The request body must be valid JSON.");
+  }
+
+  const forbiddenFields = ["status", "assigned_developer_id", "user_id"];
+  const providedForbidden =
+    typeof rawJson === "object" && rawJson !== null
+      ? Object.keys(rawJson).filter((key) => forbiddenFields.includes(key))
+      : [];
+  if (providedForbidden.length > 0) {
+    return NextResponse.json(
+      { success: false, data: null, error: { code: "FORBIDDEN", message: "Admin-only fields cannot be set via this endpoint." } },
+      { status: 403 },
+    );
+  }
+
+  const parsed = updateProjectSchema.safeParse(rawJson);
+  if (!parsed.success) {
+    throw new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      parsed.error.issues[0]?.message ?? "Please check the submitted input.",
+      parsed.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    );
+  }
+  const body = parsed.data;
   const update: Record<string, unknown> = {};
   if (body.title !== undefined) update.title = body.title;
   if (body.description !== undefined) update.description = body.description;
@@ -49,7 +83,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
 
 export const DELETE = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   assertCanEdit(access);
   if (access.projectRole !== "owner") {

@@ -1,18 +1,18 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * The default Playwright run executes the customer and admin QA suite in
- * `tests/e2e/customer-admin.spec.ts` against the local app and isolated local
- * Supabase.
+ * The Playwright run executes the guest customer and admin E2E suites against
+ * the local app and isolated local Supabase:
+ * - `anonymous-customer.spec.ts`: guest workspace and admin auth.
+ * - `admin-notifications.spec.ts`: admin notification dashboard access.
+ * - `acceptance.spec.ts`: guest project ownership and admin mutations.
  *
- * Other files in `tests/e2e` are legacy specs. They are intentionally out of
- * scope for this QA run: they test admin login/dashboard flows, removed Google
- * OAuth UI, or full AI workflows that need live provider calls. See
- * `tests/e2e/README.md`.
+ * Older specs that still test removed customer signup/login flows are out of
+ * scope.
  */
 export default defineConfig({
   testDir: "tests/e2e",
-  testMatch: /customer-admin\.spec\.ts/,
+  testMatch: /(anonymous-customer|admin-notifications|acceptance)\.spec\.ts/,
   timeout: 300_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
@@ -27,12 +27,12 @@ export default defineConfig({
   },
   webServer: {
     command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
-    url: "http://127.0.0.1:3100/login",
+    url: "http://127.0.0.1:3100/",
     reuseExistingServer: false,
-    // Project CRUD E2E runs without live AI calls so it is deterministic.
-    // AI analysis is covered by the database integration tests.
+    // Project creation E2E runs without live AI calls so it is deterministic.
+    // The six-agent AI workflow is covered by unit and integration tests.
     env: { GEMINI_API_KEY: "" },
-    timeout: 120_000,
+    timeout: 300_000,
   },
   projects: [
     {

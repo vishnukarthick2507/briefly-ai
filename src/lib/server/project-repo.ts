@@ -666,7 +666,7 @@ export async function loadAdminSummaries(
       description: row.description,
       industry: row.industry,
       status: row.status,
-      ownerName: ownerProfile?.full_name ?? "Unknown client",
+      ownerName: ownerProfile ? ownerProfile.full_name || "Guest user" : "Unknown client",
       ownerEmail: ownerProfile?.email ?? "",
       assignedDeveloperId: row.assigned_developer_id,
       assignedDeveloperName: developer?.full_name ?? null,
@@ -775,7 +775,7 @@ export async function loadAdminDetail(
     description: row.description,
     industry: row.industry,
     status: row.status,
-    ownerName: ownerProfile?.full_name ?? "Unknown client",
+    ownerName: ownerProfile ? ownerProfile.full_name || "Guest user" : "Unknown client",
     ownerEmail: ownerProfile?.email ?? "",
     assignedDeveloperId: row.assigned_developer_id,
     assignedDeveloperName: developerProfile?.full_name ?? null,
@@ -792,7 +792,9 @@ export async function loadAdminDetail(
     project,
     client: {
       id: row.user_id,
-      name: ownerProfile?.full_name ?? project.ownerName ?? "Unknown client",
+      name: ownerProfile
+        ? ownerProfile.full_name || "Guest user"
+        : (project.ownerName ?? "Unknown client"),
       email: ownerProfile?.email ?? "",
       role: ownerProfile?.role ?? "client",
       createdAt: ownerProfile?.created_at,

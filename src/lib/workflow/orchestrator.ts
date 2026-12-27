@@ -1,4 +1,4 @@
-import type { AiJsonResult, StructuredAiClient } from "@/lib/ai/ai-client";
+import { AiError, type AiJsonResult, type StructuredAiClient } from "@/lib/ai/ai-client";
 import { requirementAnalyzerAgent } from "@/lib/ai/agents/requirement-analyzer";
 import { requirementClassifierAgent } from "@/lib/ai/agents/requirement-classifier";
 import { gapRiskAgent } from "@/lib/ai/agents/gap-risk";
@@ -66,6 +66,45 @@ export const EMPTY_USAGE: AiJsonResult<unknown>["usage"] = AI_META;
 
 const PRIORITY_RANK: Record<Priority, number> = { high: 0, medium: 1, low: 2 };
 
+/**
+ * Runs one agent stage and attaches the failing stage plus the stages that
+ * already completed. Callers can show which agent failed, not a generic error.
+ */
+async function runAgentStage<T>(
+  stage: string,
+  completed: string[],
+  run: () => Promise<T>,
+): Promise<T> {
+  try {
+    const result = await run();
+    completed.push(stage);
+    return result;
+  } catch (error) {
+    if (error instanceof AiError) {
+      error.stage = error.stage ?? stage;
+      error.completedStages = error.completedStages ?? [...completed];
+    }
+    throw error;
+  }
+}
+
+/** Full project context shared with every analysis agent. */
+export function buildProjectContext(input: AnalysisPipelineInput): string {
+  const lines = [
+    `Project title: ${input.title}`,
+    `Short description: ${input.description}`,
+    `Industry: ${input.industry}`,
+    `Initial client idea:\n${input.initialIdea}`,
+  ];
+  if (input.businessDomain) lines.push(`Business domain: ${input.businessDomain}`);
+  if (input.targetAudience) lines.push(`Target audience: ${input.targetAudience}`);
+  if (input.expectedOutcome) lines.push(`Expected outcome: ${input.expectedOutcome}`);
+  if (input.budget) lines.push(`Budget: ${input.budget}`);
+  if (input.timeline) lines.push(`Timeline: ${input.timeline}`);
+  if (input.constraints) lines.push(`Additional constraints: ${input.constraints}`);
+  return lines.join("\n");
+}
+
 /** Normalises question text so near-duplicate questions compare equal. */
 export function normalizeQuestionText(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -81,25 +120,21 @@ export async function runAnalysisPipeline(
 ): Promise<AnalysisPipelineResult> {
   const stages: string[] = [];
 
-  const analysis = await requirementAnalyzerAgent.run(client, input);
-  stages.push(requirementAnalyzerAgent.stage);
+  const analysis = await runAgentStage(requirementAnalyzerAgent.stage, stages, () =>
+    requirementAnalyzerAgent.run(client, input),
+  );
 
-  const projectContext = [
-    input.title,
-    input.description,
-    input.initialIdea,
-    input.targetAudience ?? "",
-    input.expectedOutcome ?? "",
-    input.constraints ?? "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const projectContext = buildProjectContext(input);
 
-  const classificationResult = await requirementClassifierAgent.run(client, {
-    projectContext,
-    analysis,
-  });
-  stages.push(requirementClassifierAgent.stage);
+  const classificationResult = await runAgentStage(
+    requirementClassifierAgent.stage,
+    stages,
+    () =>
+      requirementClassifierAgent.run(client, {
+        projectContext,
+        analysis,
+      }),
+  );
 
   const classificationById = new Map(
     classificationResult.classifications.map((item) => [item.tempId, item]),
@@ -148,11 +183,12 @@ export async function runAnalysisPipeline(
     priority: requirement.priority,
   }));
 
-  const gapResult = await gapRiskAgent.run(client, {
-    clientInput: input.initialIdea,
-    requirements: requirementSummaries,
-  });
-  stages.push(gapRiskAgent.stage);
+  const gapResult = await runAgentStage(gapRiskAgent.stage, stages, () =>
+    gapRiskAgent.run(client, {
+      clientInput: projectContext,
+      requirements: requirementSummaries,
+    }),
+  );
 
   const validTempIds = new Set(requirements.map((requirement) => requirement.tempId));
 
@@ -166,13 +202,14 @@ export async function runAnalysisPipeline(
     relatedTempIds: gap.relatedTempIds.filter((id) => validTempIds.has(id)),
   }));
 
-  const questionResult = await questionGeneratorAgent.run(client, {
-    clientInput: input.initialIdea,
-    requirements: requirementSummaries,
-    classifications: classificationResult,
-    gaps: gapResult,
-  });
-  stages.push(questionGeneratorAgent.stage);
+  const questionResult = await runAgentStage(questionGeneratorAgent.stage, stages, () =>
+    questionGeneratorAgent.run(client, {
+      clientInput: projectContext,
+      requirements: requirementSummaries,
+      classifications: classificationResult,
+      gaps: gapResult,
+    }),
+  );
 
   const questions: QuestionDraft[] = [];
   const seenQuestions = new Set<string>();
@@ -519,8 +556,10 @@ export async function runBriefPipeline(
   client: StructuredAiClient,
   input: BriefPipelineInput,
 ): Promise<BriefPipelineResult> {
-  const ai = await briefAuditAgent.run(client, {
-    project: {
+  const stages: string[] = [];
+  const ai = await runAgentStage(briefAuditAgent.stage, stages, () =>
+    briefAuditAgent.run(client, {
+      project: {
       title: input.project.title,
       description: input.project.description,
       industry: input.project.industry,
@@ -561,8 +600,9 @@ export async function runBriefPipeline(
       resolution: gap.resolution,
       status: gap.status,
     })),
-    previousBriefSummary: input.previousBriefSummary,
-  });
+      previousBriefSummary: input.previousBriefSummary,
+    }),
+  );
 
   const active = input.requirements.filter((item) => item.approvalStatus !== "rejected");
   const rejected = input.requirements.filter((item) => item.approvalStatus === "rejected");

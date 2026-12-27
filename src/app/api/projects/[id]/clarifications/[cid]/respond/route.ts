@@ -1,11 +1,11 @@
 import { requireProjectAccess, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError } from "@/lib/server/api";
 import { respondClarificationSchema } from "@/lib/workflow/schemas";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string; cid: string }> }) => {
   const { id, cid } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   assertCanEdit(access);
 

@@ -244,6 +244,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const user = useAuthUser();
   const demo = isDemoMode;
+  const isGuest = !demo && (!user || user.isAnonymous === true);
   const { toast } = useToast();
   const { projects, ready, loadError, reload, clearWorkspace } = useProjects();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -287,16 +288,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         await authService.signOut();
         router.push("/");
       } else {
-        // Clear both the browser session and the server-side cookies.
-        try {
-          await authService.signOut();
-        } catch {
-          // The server sign-out below still clears the cookies.
-        }
-        await fetch("/auth/signout", { method: "POST" });
+        await authService.signOut();
         // Full navigation clears all client state after the server session ends.
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.assign("/login");
+        window.location.assign("/");
       }
     } catch {
       toast({
@@ -396,6 +391,21 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Demo data
               </span>
             ) : null}
+            {isGuest ? (
+              <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-xs font-semibold text-white ring-1 ring-inset ring-white/15">
+                  {user ? initials(user.name) : "…"}
+                </span>
+                <span className="hidden text-left sm:block">
+                  <span className="block text-[13px] font-medium leading-tight text-slate-100">
+                    Guest workspace
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-tight text-slate-500">
+                    No account needed
+                  </span>
+                </span>
+              </div>
+            ) : (
             <details className="group relative">
               <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-xl p-1.5 pr-2 outline-none transition hover:bg-white/[0.05] focus-visible:ring-2 focus-visible:ring-violet-400/60 [&::-webkit-details-marker]:hidden">
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/80 to-indigo-600/80 text-xs font-semibold text-white ring-1 ring-inset ring-white/15">
@@ -422,6 +432,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </p>
                 </div>
                 <div className="my-1 h-px bg-white/[0.07]" />
+                {user?.role === "admin" ? (
+                  <Link
+                    href="/admin"
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm text-slate-300 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    Admin console
+                  </Link>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => {
@@ -440,6 +458,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </button>
               </div>
             </details>
+            )}
           </div>
         </header>
 

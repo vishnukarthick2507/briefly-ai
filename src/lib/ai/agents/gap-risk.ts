@@ -11,7 +11,7 @@ export const gapRiskAgent = {
     input: { clientInput: string; requirements: Array<Record<string, unknown>> },
   ): Promise<GapRiskOutput> {
     const prompt = [
-      promptData("client_input", input.clientInput, 6000),
+      promptData("project_context", input.clientInput, 8000),
       promptData("requirements_json", JSON.stringify(input.requirements), 8000),
       'Return JSON: { "gaps": [{ "kind": "missing_information|ambiguity|contradiction|dependency|risk", "title", "description", "severity": "critical|high|medium|low", "impact", "resolution", "relatedTempIds": [] }] }.',
     ].join("\n\n");

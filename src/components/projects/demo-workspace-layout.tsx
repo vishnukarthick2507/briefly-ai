@@ -118,8 +118,8 @@ export function DemoWorkspaceLayout({ children }: { children: ReactNode }) {
       <div className="print-hidden">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-400/25 bg-amber-500/[0.08] px-4 py-2 text-xs font-medium text-amber-200">
           <span>PUBLIC DEMO – READ ONLY</span>
-          <Link href="/login" className="text-amber-100 underline hover:text-white">
-            Sign in
+          <Link href="/projects/new" className="text-amber-100 underline hover:text-white">
+            Start your own project
           </Link>
         </div>
         <Link

@@ -1,10 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Mock Supabase server client
 const hoisted = vi.hoisted(() => ({
   signInWithPassword: vi.fn(),
-  signUp: vi.fn(),
-  profilesSelect: vi.fn(),
+  signOut: vi.fn(),
   profilesMaybeSingle: vi.fn(),
 }));
 
@@ -12,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createSupabaseServerClient: vi.fn(async () => ({
     auth: {
       signInWithPassword: hoisted.signInWithPassword,
-      signUp: hoisted.signUp,
+      signOut: hoisted.signOut,
     },
     from: vi.fn(() => ({
       select: vi.fn(() => ({
@@ -24,21 +22,17 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }));
 
-// Mock rate limit
 vi.mock("@/lib/server/rate-limit", () => ({
   AUTH_RATE_LIMITS: { ip: { limit: 20, windowMs: 900_000 }, account: { limit: 10, windowMs: 900_000 } },
   enforceKeyRateLimit: vi.fn(async () => undefined),
   getClientIp: vi.fn(() => "127.0.0.1"),
 }));
 
-// Mock auth-helpers
-vi.mock("@/lib/server/auth-helpers", () => ({
-  appOrigin: vi.fn(() => "http://localhost:3000"),
-  safeNextPath: vi.fn((v: string | null) => v || "/dashboard"),
-}));
-
 import { POST as LoginPOST } from "@/app/api/auth/login/route";
 import { POST as SignupPOST } from "@/app/api/auth/signup/route";
+import { POST as PasswordResetPOST } from "@/app/api/auth/password-reset/route";
+import { POST as ResendVerificationPOST } from "@/app/api/auth/resend-verification/route";
+import { POST as UpdatePasswordPOST } from "@/app/api/auth/update-password/route";
 
 const originalEnv = {
   url: process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -52,51 +46,76 @@ function restoreEnv() {
   else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = originalEnv.key;
 }
 
+function loginRequest(email: string, password: string) {
+  return new Request("http://localhost:3000/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
 afterEach(() => {
   restoreEnv();
-  vi.unstubAllGlobals();
   hoisted.signInWithPassword.mockReset();
-  hoisted.signUp.mockReset();
+  hoisted.signOut.mockReset();
   hoisted.profilesMaybeSingle.mockReset();
 });
 
-// ---- Client Login Tests ----
-
-describe("client login", () => {
+describe("admin login", () => {
   beforeEach(() => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "local-anon-key";
   });
 
-  it("succeeds with valid credentials", async () => {
-    const mockUser = {
-      id: "user-123",
-      email: "test@example.com",
-      user_metadata: { full_name: "Test User" },
-    };
-
+  it("allows an admin account to sign in", async () => {
     hoisted.signInWithPassword.mockResolvedValue({
-      data: { user: mockUser, session: {} },
+      data: {
+        user: {
+          id: "admin-123",
+          email: "admin@example.com",
+          user_metadata: { full_name: "Admin User" },
+        },
+        session: {},
+      },
       error: null,
     });
     hoisted.profilesMaybeSingle.mockResolvedValue({
-      data: { role: "client", full_name: "Test User", email: "test@example.com" },
+      data: { role: "admin", full_name: "Admin User", email: "admin@example.com" },
       error: null,
     });
 
-    const request = new Request("http://localhost:3000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "test@example.com", password: "password123" }),
-    });
-
-    const response = await LoginPOST(request);
+    const response = await LoginPOST(loginRequest("admin@example.com", "password123"));
     expect(response.status).toBe(200);
-
     const body = await response.json();
     expect(body.success).toBe(true);
-    expect(body.data.user.email).toBe("test@example.com");
-    expect(body.data.user.role).toBe("client");
+    expect(body.data.user.role).toBe("admin");
+    expect(hoisted.signOut).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-admin account and clears its session", async () => {
+    hoisted.signInWithPassword.mockResolvedValue({
+      data: {
+        user: {
+          id: "client-123",
+          email: "client@example.com",
+          user_metadata: { full_name: "Client User" },
+        },
+        session: {},
+      },
+      error: null,
+    });
+    hoisted.profilesMaybeSingle.mockResolvedValue({
+      data: { role: "client", full_name: "Client User", email: "client@example.com" },
+      error: null,
+    });
+    hoisted.signOut.mockResolvedValue({ error: null });
+
+    const response = await LoginPOST(loginRequest("client@example.com", "password123"));
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.success).toBe(false);
+    expect(body.error.code).toBe("FORBIDDEN");
+    expect(hoisted.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
   it("returns 401 for invalid credentials", async () => {
@@ -105,198 +124,39 @@ describe("client login", () => {
       error: { message: "Invalid login credentials" },
     });
 
-    const request = new Request("http://localhost:3000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "test@example.com", password: "wrongpassword" }),
-    });
-
-    const response = await LoginPOST(request);
+    const response = await LoginPOST(loginRequest("admin@example.com", "wrongpassword"));
     expect(response.status).toBe(401);
-
     const body = await response.json();
     expect(body.success).toBe(false);
     expect(body.error.code).toBe("UNAUTHENTICATED");
-    expect(body.error.message).toBe("Email or password is incorrect.");
-  });
-
-  it("returns 403 for unverified account", async () => {
-    hoisted.signInWithPassword.mockResolvedValue({
-      data: { user: null, session: null },
-      error: { message: "Email not confirmed" },
-    });
-
-    const request = new Request("http://localhost:3000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "test@example.com", password: "password123" }),
-    });
-
-    const response = await LoginPOST(request);
-    expect(response.status).toBe(403);
-
-    const body = await response.json();
-    expect(body.success).toBe(false);
-    expect(body.error.code).toBe("FORBIDDEN");
-    expect(body.error.message).toBe("Confirm your email address before signing in.");
   });
 });
 
-// ---- Client Signup Tests ----
-
-describe("client signup", () => {
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "local-anon-key";
+describe("removed customer authentication endpoints", () => {
+  it("returns 410 for customer signup", async () => {
+    const response = await SignupPOST();
+    expect(response.status).toBe(410);
+    const body = await response.json();
+    expect(body.error.code).toBe("CUSTOMER_AUTH_REMOVED");
   });
 
-  it("succeeds with valid data and returns needsEmailConfirmation", async () => {
-    const mockUser = {
-      id: "user-456",
-      email: "newuser@example.com",
-    };
-
-    hoisted.signUp.mockResolvedValue({
-      data: { user: mockUser, session: null },
-      error: null,
-    });
-
-    const request = new Request("http://localhost:3000/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "New User",
-        email: "newuser@example.com",
-        password: "Password123!",
-        phone: "1234567890",
-        company: "MyCo",
-      }),
-    });
-
-    const response = await SignupPOST(request);
-    expect(response.status).toBe(201);
-
-    const body = await response.json();
-    expect(body.success).toBe(true);
-    expect(body.data.user.email).toBe("newuser@example.com");
-    expect(body.data.user.role).toBe("client");
-    expect(body.data.needsEmailConfirmation).toBe(true);
-  });
-
-  it("returns 400 for invalid input", async () => {
-    hoisted.signUp.mockResolvedValue({
-      data: { user: null, session: null },
-      error: { message: "User already registered" },
-    });
-
-    const request = new Request("http://localhost:3000/api/auth/signup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: "New User",
-        email: "existing@example.com",
-        password: "Password123!",
-        phone: "1234567890",
-      }),
-    });
-
-    const response = await SignupPOST(request);
-    expect(response.status).toBe(400);
-
-    const body = await response.json();
-    expect(body.success).toBe(false);
-    expect(body.error.code).toBe("VALIDATION_ERROR");
+  it("returns 410 for password reset, verification resend and password update", async () => {
+    for (const handler of [PasswordResetPOST, ResendVerificationPOST, UpdatePasswordPOST]) {
+      const response = await handler();
+      expect(response.status).toBe(410);
+      const body = await response.json();
+      expect(body.error.code).toBe("CUSTOMER_AUTH_REMOVED");
+    }
   });
 });
-
-// ---- Admin Login Tests ----
-
-describe("admin login", () => {
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "local-anon-key";
-  });
-
-  it("succeeds when user has admin role", async () => {
-    const mockUser = {
-      id: "admin-123",
-      email: "admin@example.com",
-      user_metadata: { full_name: "Admin User" },
-    };
-
-    hoisted.signInWithPassword.mockResolvedValue({
-      data: { user: mockUser, session: {} },
-      error: null,
-    });
-    hoisted.profilesMaybeSingle.mockResolvedValue({
-      data: { role: "admin", full_name: "Admin User", email: "admin@example.com" },
-      error: null,
-    });
-
-    const request = new Request("http://localhost:3000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "admin@example.com", password: "password123" }),
-    });
-
-    const response = await LoginPOST(request);
-    expect(response.status).toBe(200);
-
-    const body = await response.json();
-    expect(body.success).toBe(true);
-    expect(body.data.user.role).toBe("admin");
-  });
-
-  it("returns client role for non-admin user", async () => {
-    const mockUser = {
-      id: "client-123",
-      email: "client@example.com",
-      user_metadata: { full_name: "Client User" },
-    };
-
-    hoisted.signInWithPassword.mockResolvedValue({
-      data: { user: mockUser, session: {} },
-      error: null,
-    });
-    hoisted.profilesMaybeSingle.mockResolvedValue({
-      data: { role: "client", full_name: "Client User", email: "client@example.com" },
-      error: null,
-    });
-
-    const request = new Request("http://localhost:3000/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "client@example.com", password: "password123" }),
-    });
-
-    const response = await LoginPOST(request);
-    expect(response.status).toBe(200);
-
-    const body = await response.json();
-    expect(body.success).toBe(true);
-    expect(body.data.user.role).toBe("client");
-  });
-});
-
-// ---- Admin Access Control Tests ----
 
 describe("admin access control", () => {
-  it("client role is not admin", () => {
-    function isAdmin(role: string): boolean {
-      return role === "admin";
+  it("guest sessions can never be admins", () => {
+    function isAdmin(role: string, isAnonymous: boolean): boolean {
+      return !isAnonymous && role === "admin";
     }
-
-    expect(isAdmin("client")).toBe(false);
-    expect(isAdmin("admin")).toBe(true);
-  });
-
-  it("admin layout checks profile role correctly", () => {
-    function checkAdminRole(profileRole: string | null): boolean {
-      return profileRole === "admin";
-    }
-
-    expect(checkAdminRole("admin")).toBe(true);
-    expect(checkAdminRole("client")).toBe(false);
-    expect(checkAdminRole(null)).toBe(false);
+    expect(isAdmin("admin", true)).toBe(false);
+    expect(isAdmin("client", false)).toBe(false);
+    expect(isAdmin("admin", false)).toBe(true);
   });
 });

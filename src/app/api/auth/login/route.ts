@@ -34,6 +34,13 @@ export const POST = route(async (request: Request) => {
     .select("role, full_name, email")
     .eq("id", data.user.id)
     .maybeSingle();
+
+  // Customers do not use accounts. This endpoint exists only for admins.
+  if (profile?.role !== "admin") {
+    await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    throw new ApiError(403, "FORBIDDEN", "Admin access requires an administrator account.");
+  }
+
   const name =
     (typeof data.user.user_metadata?.full_name === "string" && data.user.user_metadata.full_name) ||
     (typeof data.user.user_metadata?.name === "string" && data.user.user_metadata.name) ||
@@ -45,7 +52,7 @@ export const POST = route(async (request: Request) => {
       id: data.user.id,
       name,
       email: data.user.email ?? body.email,
-      role: (profile?.role as string | undefined) ?? "client",
+      role: "admin",
     },
   });
 });

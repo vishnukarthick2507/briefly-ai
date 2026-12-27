@@ -1,7 +1,7 @@
 import { loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError, appendAudit } from "@/lib/server/api";
 import { createProjectSchema } from "@/lib/workflow/schemas";
 import { isAiConfigured } from "@/lib/ai/ai-client";
 import { runAnalysisForProject } from "@/lib/server/analysis-runner";
@@ -11,7 +11,7 @@ import { PROJECT_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server
 export const maxDuration = 120;
 
 export const GET = route(async () => {
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const { data, error } = await ctx.supabase
     .from("projects")
     .select("id")
@@ -27,7 +27,7 @@ export const GET = route(async () => {
 });
 
 export const POST = route(async (request: Request) => {
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   await enforceRateLimit(ctx.user.id, "project-creation", PROJECT_RATE_LIMITS.projectCreation, {
     ip: getClientIp(request),
   });

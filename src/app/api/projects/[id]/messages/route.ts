@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbError } from "@/lib/server/api";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { dbError, requireCustomer } from "@/lib/server/api";
 import { z } from "zod";
 
 // Schema for message content
@@ -13,24 +12,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
+    const ctx = await requireCustomer();
+    const supabase = ctx.supabase;
+    const user = ctx.user;
+    const profile = ctx.profile;
 
     const { id } = await params;
-
-    // Get profile
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, role, full_name")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
-    }
 
     // Check project access
     const { data: project, error: projError } = await supabase
@@ -101,24 +88,12 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
+    const ctx = await requireCustomer();
+    const supabase = ctx.supabase;
+    const user = ctx.user;
+    const profile = ctx.profile;
 
     const { id } = await params;
-
-    // Get profile
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, role, full_name")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
-    }
 
     // Check project access
     const { data: project, error: projError } = await supabase

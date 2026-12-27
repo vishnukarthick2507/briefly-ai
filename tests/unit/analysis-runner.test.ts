@@ -28,11 +28,20 @@ function createFakeSupabase(options: { failApply?: boolean } = {}) {
           if (table === "projects" && typeof values.status === "string") {
             statusUpdates.push(values.status);
           }
+          const result = Promise.resolve({
+            data: table === "projects" && values.status === "analyzing" ? [{ id: "project-1" }] : null,
+            error: null,
+          });
           return {
             eq() {
               return {
                 eq() {
-                  return Promise.resolve({ error: null });
+                  return {
+                    select() {
+                      return result;
+                    },
+                    then: result.then.bind(result),
+                  };
                 },
               };
             },
@@ -107,7 +116,7 @@ describe("runAnalysisForProject", () => {
         input,
         client,
       }),
-    ).rejects.toMatchObject({ code: "timeout" });
+    ).rejects.toMatchObject({ code: "timeout", stage: "requirement_analyzer" });
 
     expect(fake.statusUpdates).toEqual(["analyzing", "draft"]);
     expect(fake.rpcCalls.some((call) => call.name === "apply_analysis_results")).toBe(false);
@@ -118,6 +127,8 @@ describe("runAnalysisForProject", () => {
       (call) => call.name === "append_audit_event" && call.params.p_event_type === "analysis_failed",
     );
     expect(audit).toBeDefined();
+    expect(audit?.params.p_title).toContain("Requirement Analyzer");
+    expect(audit?.params.p_detail).toContain("Requirement Analyzer");
   });
 
   it("rolls back when the persistence function fails", async () => {

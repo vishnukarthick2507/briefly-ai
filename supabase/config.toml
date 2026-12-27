@@ -10,6 +10,9 @@ max_rows = 1000
 
 [auth]
 enabled = true
+# Customers use invisible guest sessions (no signup or login).
+# Admin accounts keep using email + password at /admin/login.
+enable_anonymous_sign_ins = true
 site_url = "http://localhost:3000"
 additional_redirect_urls = [
   "http://localhost:3000/auth/callback",

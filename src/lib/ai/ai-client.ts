@@ -23,9 +23,26 @@ export interface AiJsonResult<T> {
 
 export type AiErrorCode = "not_configured" | "timeout" | "provider" | "invalid_output" | "quota";
 
+export const AGENT_STAGE_LABELS: Record<string, string> = {
+  requirement_analyzer: "Requirement Analyzer",
+  requirement_classifier: "Requirement Classifier",
+  gap_risk: "Gap & Risk",
+  question_generator: "Question Generator",
+  answer_validator: "Answer Validation",
+  brief_generation_audit: "Brief Generation & Audit",
+};
+
+export function agentStageLabel(stage: string): string {
+  return AGENT_STAGE_LABELS[stage] ?? stage;
+}
+
 export class AiError extends Error {
   code: AiErrorCode;
   retryable: boolean;
+  /** Agent stage that produced this failure, when known. */
+  stage?: string;
+  /** Stages that completed before the failing stage. */
+  completedStages?: string[];
   constructor(message: string, code: AiErrorCode, retryable = false) {
     super(message);
     this.name = "AiError";

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, ApiError } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError, ApiError } from "@/lib/server/api";
 import { requireProjectAccess } from "@/lib/server/project-repo";
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ const markReadSchema = z.object({
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   await requireProjectAccess(ctx.supabase, id, ctx.profile);
 
   const body = await parseJson(request, markReadSchema);

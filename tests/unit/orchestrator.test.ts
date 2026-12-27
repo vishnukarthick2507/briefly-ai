@@ -156,8 +156,26 @@ describe("runAnalysisPipeline", () => {
     );
     await expect(runAnalysisPipeline(client, input)).rejects.toMatchObject({
       code: "provider",
+      stage: "gap_risk",
+      completedStages: ["requirement_analyzer", "requirement_classifier"],
     });
     expect(client.calls).toHaveLength(3);
     expect(gapFixture.gaps.length).toBeGreaterThan(0);
+  });
+
+  it("gives every analysis agent the full project context", async () => {
+    const client = createMockAiClient(pipelineHandlers());
+    await runAnalysisPipeline(client, input);
+    for (const stage of [
+      "requirement_classifier",
+      "gap_risk",
+      "question_generator",
+    ]) {
+      const call = client.calls.find((item) => item.stage === stage);
+      expect(call?.prompt).toContain("Project title: QuickBite");
+      expect(call?.prompt).toContain("Target audience: Customers in one city");
+      expect(call?.prompt).toContain("Expected outcome: Customers order food from local restaurants.");
+      expect(call?.prompt).toContain("Additional constraints: Launch in one city");
+    }
   });
 });
