@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireCustomer, ApiError } from "@/lib/server/api";
+import { route, requireAdmin, requireCustomer, requireUser, ApiError } from "@/lib/server/api";
 import PDFDocument from "pdfkit";
 
 function safeMapArray<T>(arr: T[] | undefined, mapper: (item: T, index: number) => string): string[] {
@@ -28,15 +28,19 @@ function safeSectionTitle(
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireCustomer();
-  const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
+  const adminView = new URL(_request.url).searchParams.get("admin") === "1";
+  const ctx = adminView ? await requireUser() : await requireCustomer();
+  if (adminView) requireAdmin(ctx);
+  const access = adminView ? null : await requireProjectAccess(ctx.supabase, id, ctx.profile);
   // Admins can export any authorized project brief. A client can export only
   // a project they own. Other roles and other clients are denied.
-  if (!access.isAdmin && access.projectRole !== "owner") {
+  if (!adminView && access && !access.isAdmin && access.projectRole !== "owner") {
     throw new ApiError(403, "FORBIDDEN", "You do not have permission to download this PDF.");
   }
 
-  const names = await loadProfileNames(ctx.supabase, [access.row.user_id, access.row.assigned_developer_id]);
+  const { data: projectOwner, error: ownerError } = await ctx.supabase.from("projects").select("user_id, assigned_developer_id").eq("id", id).maybeSingle();
+  if (ownerError || !projectOwner) throw new ApiError(404, "NOT_FOUND", "Project not found.");
+  const names = await loadProfileNames(ctx.supabase, [projectOwner.user_id, projectOwner.assigned_developer_id]);
   const project = await loadProject(ctx.supabase, id, names);
   if (!project) throw new Error("Project not found");
 
