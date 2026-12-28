@@ -3,10 +3,14 @@ import { z } from "zod";
 import { ApiError, jsonOk, route, requireUser } from "@/lib/server/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { ensureDemoDeveloperTeams, findDemoDeveloperTeam } from "@/lib/developer-teams";
+import {
+  DEMO_DEVELOPER_TEAM_KEYS,
+  ensureDemoDeveloperTeams,
+  findDemoDeveloperTeam,
+} from "@/lib/developer-teams";
 
 const demoTeamSchema = z.object({
-  team: z.enum(["team1", "team2"]),
+  team: z.enum(DEMO_DEVELOPER_TEAM_KEYS),
 });
 
 const passwordLoginSchema = z.object({
@@ -45,7 +49,7 @@ export const POST = route(async (request: Request) => {
   if (typeof raw === "object" && raw !== null && "team" in raw) {
     const parsed = demoTeamSchema.safeParse(raw);
     if (!parsed.success) {
-      throw new ApiError(400, "VALIDATION_ERROR", "Choose Team 1 or Team 2.");
+      throw new ApiError(400, "VALIDATION_ERROR", "Choose a valid developer team (Team 1 through Team 10).");
     }
     const teamMeta = findDemoDeveloperTeam(parsed.data.team);
     if (!teamMeta) {

@@ -1,26 +1,53 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
+export type DemoDeveloperTeamKey =
+  | "team1"
+  | "team2"
+  | "team3"
+  | "team4"
+  | "team5"
+  | "team6"
+  | "team7"
+  | "team8"
+  | "team9"
+  | "team10";
+
 export interface DemoDeveloperTeam {
-  key: "team1" | "team2";
+  key: DemoDeveloperTeamKey;
   name: string;
   email: string;
   description: string;
 }
 
-export const DEMO_DEVELOPER_TEAMS: readonly DemoDeveloperTeam[] = [
-  {
-    key: "team1",
-    name: "Team 1",
-    email: "team1@briefly-ai.demo",
-    description: "Full-stack delivery team for client handover projects.",
+const TEAM_DESCRIPTIONS: Record<number, string> = {
+  1: "Core full-stack delivery team for client handovers.",
+  2: "Product engineering team for parallel client handovers.",
+  3: "Web platform and API integration team.",
+  4: "SaaS workflow and automation engineering team.",
+  5: "UI engineering and design systems team.",
+  6: "Backend architecture and database engineering team.",
+  7: "AI workflow and data pipeline delivery team.",
+  8: "Mobile-responsive web and experience team.",
+  9: "Security, reliability, and QA engineering team.",
+  10: "Rapid prototyping and hackathon delivery team.",
+};
+
+export const DEMO_DEVELOPER_TEAMS: readonly DemoDeveloperTeam[] = Array.from(
+  { length: 10 },
+  (_, index) => {
+    const number = index + 1;
+    return {
+      key: `team${number}` as DemoDeveloperTeamKey,
+      name: `Team ${number}`,
+      email: `team${number}@briefly-ai.demo`,
+      description: TEAM_DESCRIPTIONS[number] ?? "Dedicated developer delivery team.",
+    };
   },
-  {
-    key: "team2",
-    name: "Team 2",
-    email: "team2@briefly-ai.demo",
-    description: "Product engineering team for parallel client handovers.",
-  },
-] as const;
+);
+
+export const DEMO_DEVELOPER_TEAM_KEYS = DEMO_DEVELOPER_TEAMS.map(
+  (team) => team.key,
+) as [DemoDeveloperTeamKey, ...DemoDeveloperTeamKey[]];
 
 export function findDemoDeveloperTeam(key: string): DemoDeveloperTeam | null {
   return DEMO_DEVELOPER_TEAMS.find((team) => team.key === key) ?? null;
@@ -32,18 +59,31 @@ export function isDemoDeveloperEmail(email: string | null | undefined): boolean 
   return DEMO_DEVELOPER_TEAMS.some((team) => team.email === normalized);
 }
 
+/** Sort helper so Team 1, Team 2, ..., Team 10 sort numerically instead of Team 1, Team 10, Team 2. */
+export function compareDeveloperTeamNames(a: string, b: string): number {
+  const matchA = /^Team\s+(\d+)$/i.exec(a.trim());
+  const matchB = /^Team\s+(\d+)$/i.exec(b.trim());
+  if (matchA && matchB) {
+    return Number(matchA[1]) - Number(matchB[1]);
+  }
+  if (matchA) return -1;
+  if (matchB) return 1;
+  return a.localeCompare(b);
+}
+
 export interface ProvisionedDeveloperTeam {
   id: string;
-  key: "team1" | "team2";
+  key: DemoDeveloperTeamKey;
   name: string;
   email: string;
   role: "developer";
+  created: boolean;
 }
 
 /**
- * Ensures the two persistent demo developer identities (Team 1 and Team 2)
+ * Ensures all 10 persistent demo developer identities (Team 1 through Team 10)
  * exist in Supabase Auth and `profiles`. Idempotent: existing accounts are
- * reused and never overwritten or reset.
+ * reused and their credentials are never overwritten or reset.
  */
 export async function ensureDemoDeveloperTeams(): Promise<ProvisionedDeveloperTeam[]> {
   const admin = createSupabaseAdminClient();
@@ -53,12 +93,18 @@ export async function ensureDemoDeveloperTeams(): Promise<ProvisionedDeveloperTe
   });
   if (listError) throw listError;
 
+  const existingByEmail = new Map<string, string>();
+  for (const user of listed.users) {
+    if (user.email) {
+      existingByEmail.set(user.email.toLowerCase(), user.id);
+    }
+  }
+
   const results: ProvisionedDeveloperTeam[] = [];
 
   for (const team of DEMO_DEVELOPER_TEAMS) {
-    let userId = listed.users.find(
-      (user) => user.email?.toLowerCase() === team.email,
-    )?.id ?? null;
+    let userId = existingByEmail.get(team.email) ?? null;
+    let created = false;
 
     if (!userId) {
       const { data, error } = await admin.auth.admin.createUser({
@@ -77,7 +123,9 @@ export async function ensureDemoDeveloperTeams(): Promise<ProvisionedDeveloperTe
         userId = existingAfterRace.id;
       } else {
         userId = data.user.id;
+        created = true;
       }
+      existingByEmail.set(team.email, userId);
     }
 
     const { error: profileError } = await admin
@@ -99,6 +147,7 @@ export async function ensureDemoDeveloperTeams(): Promise<ProvisionedDeveloperTe
       name: team.name,
       email: team.email,
       role: "developer",
+      created,
     });
   }
 

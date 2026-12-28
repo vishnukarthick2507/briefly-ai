@@ -26,6 +26,7 @@ import { ConversationView } from "@/components/projects/conversation-view";
 import { InternalMessagesPanel } from "@/components/projects/internal-messages-panel";
 import { ProjectProvider } from "@/lib/providers/project-provider";
 import { APPROVAL_STATUS_META, PROJECT_STATUS_META, REQUIREMENT_STATUS_META } from "@/lib/status";
+import { compareDeveloperTeamNames } from "@/lib/developer-teams";
 import { formatDate } from "@/lib/utils";
 
 interface DeveloperOption {
@@ -82,15 +83,26 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
           fetch(`/api/admin/projects/${p.id}`, { cache: "no-store" }).then((r) => r.json()),
           fetch("/api/admin/users?role=developer", { cache: "no-store" }).then((r) => r.json()),
         ]);
-        // Auto-provision Team 1 and Team 2 if no developers exist yet.
-        if (usersJson.success && (usersJson.data ?? []).length === 0) {
+        // Auto-provision Team 1 through Team 10 idempotently if any demo teams are missing.
+        const existingEmails = new Set(
+          ((usersJson.data ?? []) as DeveloperOption[]).map((d) => d.email.toLowerCase()),
+        );
+        const missingDemoTeam = Array.from({ length: 10 }, (_, i) => `team${i + 1}@briefly-ai.demo`).some(
+          (email) => !existingEmails.has(email),
+        );
+        if (usersJson.success && missingDemoTeam) {
           await fetch("/api/admin/developer-teams/setup", { method: "POST" });
           usersJson = await fetch("/api/admin/users?role=developer", { cache: "no-store" }).then((r) => r.json());
         }
         if (!active) return;
         if (projectJson.success) applyDetail(projectJson.data as AdminProjectDetail);
         else setError(projectJson.error?.message ?? "Failed to load project");
-        if (usersJson.success) setDevelopers(usersJson.data as DeveloperOption[]);
+        if (usersJson.success) {
+          const sorted = [...(usersJson.data as DeveloperOption[])].sort((a, b) =>
+            compareDeveloperTeamNames(a.name || a.email, b.name || b.email),
+          );
+          setDevelopers(sorted);
+        }
       } catch {
         if (active) setError("Failed to load project");
       } finally {
@@ -107,7 +119,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
     if (decision === "accepted" && !selectedDeveloper) {
       setActionMessage({
         type: "error",
-        text: "Select Team 1 or Team 2 before accepting this project.",
+        text: "Select a developer team (Team 1–Team 10) before accepting this project.",
       });
       return;
     }
@@ -454,7 +466,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
               disabled={deciding}
               className="min-w-[220px] rounded-xl border border-white/15 bg-[#090d1a] px-4 py-2.5 text-sm font-medium text-white focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-400/25"
             >
-              <option value="">Select Team 1 or Team 2…</option>
+              <option value="">Select Team 1–Team 10…</option>
               {developers.map((developer) => (
                 <option key={developer.id} value={developer.id}>
                   {developer.name || developer.email}

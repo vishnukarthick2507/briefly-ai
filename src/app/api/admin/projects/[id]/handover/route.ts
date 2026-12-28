@@ -55,7 +55,7 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     throw new ApiError(
       400,
       "VALIDATION_ERROR",
-      "Select Team 1 or Team 2 before accepting this project.",
+      "Select a developer team (Team 1–Team 10) before accepting this project.",
     );
   }
 

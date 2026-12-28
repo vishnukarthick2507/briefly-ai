@@ -37,7 +37,13 @@ export default function AdminDevelopersPage() {
       try {
         let devRes = await fetch("/api/admin/users?role=developer", { cache: "no-store" });
         let initialDevJson = await devRes.json();
-        if (devRes.ok && initialDevJson.success && (initialDevJson.data ?? []).length === 0) {
+        const existingEmails = new Set(
+          ((initialDevJson.data ?? []) as DeveloperProfile[]).map((d) => d.email.toLowerCase()),
+        );
+        const missingDemoTeam = Array.from({ length: 10 }, (_, i) => `team${i + 1}@briefly-ai.demo`).some(
+          (email) => !existingEmails.has(email),
+        );
+        if (devRes.ok && initialDevJson.success && missingDemoTeam) {
           const setupRes = await fetch("/api/admin/developer-teams/setup", { method: "POST" });
           if (!setupRes.ok) {
             const setupJson = await setupRes.json().catch(() => null);
@@ -72,17 +78,26 @@ export default function AdminDevelopersPage() {
           }
         }
 
-        const summaries: DeveloperSummary[] = devRows.map((dev) => {
-          const assigned = byDeveloper.get(dev.id) ?? [];
-          return {
-            id: dev.id,
-            name: dev.name || dev.email.split("@")[0],
-            email: dev.email,
-            role: dev.role,
-            workload: assigned.length,
-            assignedProjects: assigned,
-          };
-        });
+        const summaries: DeveloperSummary[] = devRows
+          .map((dev) => {
+            const assigned = byDeveloper.get(dev.id) ?? [];
+            return {
+              id: dev.id,
+              name: dev.name || dev.email.split("@")[0],
+              email: dev.email,
+              role: dev.role,
+              workload: assigned.length,
+              assignedProjects: assigned,
+            };
+          })
+          .sort((a, b) => {
+            const ma = /^Team\s+(\d+)$/i.exec(a.name.trim());
+            const mb = /^Team\s+(\d+)$/i.exec(b.name.trim());
+            if (ma && mb) return Number(ma[1]) - Number(mb[1]);
+            if (ma) return -1;
+            if (mb) return 1;
+            return a.name.localeCompare(b.name);
+          });
 
         if (active) {
           setDevelopers(summaries);
