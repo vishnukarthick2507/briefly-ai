@@ -1,16 +1,18 @@
+import { AdminSidebar } from "@/components/layout/admin-sidebar";
+import { AdminMobileNav } from "@/components/layout/admin-mobile-nav";
+import { AdminProfileDropdown } from "@/components/layout/admin-profile-dropdown";
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-[#060711] text-slate-100">
-      <header className="border-b border-white/10 bg-[#080a15] px-5 py-4">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold tracking-wide text-white">Briefly AI</p>
-            <p className="text-xs text-slate-400">Public admin demo · read-only sample data</p>
-          </div>
-          <span className="rounded-full border border-amber-400/30 bg-amber-400/10 px-3 py-1 text-xs text-amber-200">Demo mode</span>
-        </div>
-      </header>
-      <main className="mx-auto max-w-7xl">{children}</main>
+    <div className="relative min-h-screen bg-[#060711] text-slate-100">
+      <div className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col border-r border-white/[0.06] bg-[#080a15]/95">
+        <AdminSidebar />
+      </div>
+      <div className="lg:ml-64 p-4 lg:p-6 flex-1 overflow-y-auto">
+        <div className="mb-4 lg:hidden"><AdminMobileNav /></div>
+        <div className="flex items-center justify-end mb-6 relative"><AdminProfileDropdown /></div>
+        {children}
+      </div>
     </div>
   );
 }
