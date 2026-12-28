@@ -185,11 +185,13 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
           .replace(/^-+|-+$/g, "") || "project";
       const link = document.createElement("a");
       link.href = url;
-      link.download = `brief-${safeTitle}-v${detail?.summary.briefVersion ?? 1}.pdf`;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.setAttribute("aria-label", `Preview brief ${safeTitle}`);
       document.body.appendChild(link);
       link.click();
       link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (error) {
       setActionMessage(error instanceof Error ? error.message : "Please try again in a moment.");
     } finally {
