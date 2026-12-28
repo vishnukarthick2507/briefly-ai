@@ -696,7 +696,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
           </Card>
 
           {/* Internal messages */}
-          <InternalMessagesPanel projectId={id} />
+          <InternalMessagesPanel projectId={id} adminMode />
 
           {/* Clarifications */}
           <Card className="space-y-3 p-5">

@@ -20,14 +20,15 @@ async function getInternalContext(request: Request) {
   const adminView = new URL(request.url).searchParams.get("admin") === "1";
   const ctx = await requireUser();
 
-  // Public hackathon admin sessions are anonymous; elevate only on the server.
-  if (adminView || ctx.isAnonymous || ctx.profile.role === "admin") {
+  // Only explicitly requested admin-console calls (?admin=1) or genuine admin
+  // accounts elevate to admin. Guest clients must NEVER gain internal-message access.
+  if (adminView || ctx.profile.role === "admin") {
     requireAdmin(ctx);
     ctx.profile.role = "admin";
     return { ctx, dataClient: ctx.supabase, isAdmin: true };
   }
 
-  if (ctx.profile.role === "developer") {
+  if (!ctx.isAnonymous && ctx.profile.role === "developer") {
     return { ctx, dataClient: createSupabaseAdminClient(), isAdmin: false };
   }
 

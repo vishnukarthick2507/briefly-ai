@@ -15,7 +15,14 @@ interface InternalMessage {
   created_at: string;
 }
 
-export function InternalMessagesPanel({ projectId }: { projectId: string }) {
+export function InternalMessagesPanel({
+  projectId,
+  adminMode = false,
+}: {
+  projectId: string;
+  adminMode?: boolean;
+}) {
+  const querySuffix = adminMode ? "?admin=1" : "";
   const { toast } = useToast();
   const [messages, setMessages] = useState<InternalMessage[]>([]);
   const [draft, setDraft] = useState("");
@@ -26,7 +33,7 @@ export function InternalMessagesPanel({ projectId }: { projectId: string }) {
 
   async function load() {
     try {
-      const res = await fetch(`/api/projects/${projectId}/internal-messages`, { cache: "no-store" });
+      const res = await fetch(`/api/projects/${projectId}/internal-messages${querySuffix}`, { cache: "no-store" });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         setError(json?.error?.message ?? "Could not load internal messages.");
@@ -51,7 +58,7 @@ export function InternalMessagesPanel({ projectId }: { projectId: string }) {
     if (!draft.trim() || sending) return;
     setSending(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/internal-messages`, {
+      const res = await fetch(`/api/projects/${projectId}/internal-messages${querySuffix}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: draft }),

@@ -344,10 +344,21 @@ export async function appendAudit(
     p_metadata: input.metadata ?? {},
   });
   if (error) {
-    // Audit failures should not hide a completed business action, but must be logged.
-    console.error(
-      JSON.stringify({ scope: "audit", error: error.message.slice(0, 200), event: input.eventType }),
-    );
+    // Service-role calls have NULL auth.uid(); fall back to a direct insert so
+    // audit history is reliably preserved for admin/developer actions.
+    const { error: insertError } = await supabase.from("audit_events").insert({
+      project_id: input.projectId,
+      event_type: input.eventType,
+      title: input.title,
+      detail: input.detail ?? "",
+      metadata: input.metadata ?? {},
+      actor_role: "admin",
+    });
+    if (insertError) {
+      console.error(
+        JSON.stringify({ scope: "audit", error: insertError.message.slice(0, 200), event: input.eventType }),
+      );
+    }
   }
 }
 
