@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dbError, requireCustomer } from "@/lib/server/api";
+import { dbError, requireAdmin, requireCustomer, requireUser } from "@/lib/server/api";
 import { z } from "zod";
 
 // Schema for message content
@@ -12,7 +12,9 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireCustomer();
+    const adminView = new URL(request.url).searchParams.get("admin") === "1";
+    const ctx = adminView ? await requireUser() : await requireCustomer();
+    if (adminView) { requireAdmin(ctx); ctx.profile.role = "admin"; }
     const supabase = ctx.supabase;
     const user = ctx.user;
     const profile = ctx.profile;
