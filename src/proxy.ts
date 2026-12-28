@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 /** Customer workspace paths that get an invisible guest session on first visit. */
-const CUSTOMER_PREFIXES = ["/dashboard", "/projects", "/api/projects"];
+const CUSTOMER_PREFIXES = ["/dashboard", "/projects", "/api/projects", "/admin", "/api/admin"];
 
 function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
