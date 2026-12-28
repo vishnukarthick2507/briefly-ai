@@ -10,6 +10,7 @@ import {
   uuidParam,
 } from "@/lib/server/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 
 const statusSchema = z.object({
   status: z.enum(["in_development", "completed"]),
@@ -29,7 +30,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
 
   const { data: project, error: lookupError } = await admin
     .from("projects")
-    .select("id, assigned_developer_id, status")
+    .select("id, title, user_id, assigned_developer_id, status")
     .eq("id", id)
     .maybeSingle();
   if (lookupError) dbError("developer.status.lookup", lookupError);
@@ -50,6 +51,19 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
     eventType: "status_changed",
     title: "Status updated by developer",
     detail: `${ctx.profile.full_name || "Developer"} set status to ${body.status}.`,
+  });
+
+  await createInAppNotification({
+    recipientId: project.user_id as string,
+    projectId: id,
+    type: body.status === "completed" ? "project_accepted" : "developer_message",
+    eventType: body.status === "completed" ? "project_completed" : "status_changed",
+    title:
+      body.status === "completed"
+        ? `Project completed by ${ctx.profile.full_name || "Developer"}`
+        : `${ctx.profile.full_name || "Developer"} updated status to ${body.status.replace(/_/g, " ")}`,
+    detail: `Your project "${(project.title as string) ?? "Project"}" is now ${body.status.replace(/_/g, " ")}.`,
+    href: `/projects/${id}`,
   });
 
   return NextResponse.json({ success: true, data: { status: body.status }, error: null });

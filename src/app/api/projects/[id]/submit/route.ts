@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { route, parseJson, requireCustomer, dbError, ApiError } from "@/lib/server/api";
 import { submitProjectSchema } from "@/lib/workflow/schemas";
 import { notifyProjectSubmitted } from "@/lib/server/notifications";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
@@ -37,6 +38,16 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
       developerId: access.row.assigned_developer_id,
       submissionId,
       submissionVersion: submittedObj.submissionVersion ?? updatedProject.submission?.briefVersion ?? 1,
+    });
+    await createInAppNotification({
+      recipientId: access.row.user_id,
+      projectId: id,
+      type: "new_project",
+      eventType: "project_submitted",
+      title: `Project submitted: ${updatedProject.title}`,
+      detail: "Your project brief has been submitted for admin review.",
+      href: `/projects/${id}`,
+      dedupeKey: `submission:${submissionId}:submitted`,
     });
   }
 

@@ -11,6 +11,7 @@ import {
   uuidParam,
 } from "@/lib/server/api";
 import { notifySubmissionDecision, notifyDeveloperAssigned } from "@/lib/server/notifications";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 import { handoverDecisionSchema } from "@/lib/workflow/schemas";
 
 const reviewSchema = handoverDecisionSchema.extend({
@@ -183,6 +184,33 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     decision: body.decision,
     reason,
   });
+
+  await createInAppNotification({
+    recipientId: project.user_id as string,
+    projectId: id,
+    type: body.decision === "accepted" ? "project_accepted" : "admin_message",
+    eventType: body.decision === "accepted" ? "handover_accepted" : "handover_rejected",
+    title:
+      body.decision === "accepted"
+        ? `Accepted & assigned to ${developerName}`
+        : `Submission rejected: ${project.title as string}`,
+    detail: messageContent,
+    href: `/projects/${id}/conversation`,
+    dedupeKey: `handover:${submission.id}:${body.decision}`,
+  });
+
+  if (body.decision === "accepted" && body.developerId) {
+    await createInAppNotification({
+      recipientId: body.developerId,
+      projectId: id,
+      type: "developer_assigned",
+      eventType: "developer_assigned",
+      title: `New project assigned: ${project.title as string}`,
+      detail: `Your team (${developerName}) has been assigned to this project. Open to view requirements and PDF.`,
+      href: `/developer/projects/${id}`,
+      dedupeKey: `handover:${submission.id}:dev:${body.developerId}`,
+    });
+  }
 
   return NextResponse.json({
     success: true,

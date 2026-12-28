@@ -19,6 +19,7 @@ interface Message {
   content: string;
   createdAt: string;
   read: boolean;
+  deliveryState?: "sending" | "sent" | "failed";
 }
 
 interface ProjectMessageRow {
@@ -74,21 +75,25 @@ function roleLabel(role: MessageRole): string {
 function MessageBubble({
   message,
   isCurrentUser,
+  onRetry,
 }: {
   message: Message;
   isCurrentUser: boolean;
+  onRetry?: (message: Message) => void;
 }) {
   return (
     <div
       className={cn(
         "flex flex-col max-w-[85%] rounded-2xl border p-3.5 transition",
-        isCurrentUser
-          ? "ml-auto border-violet-400/30 bg-violet-500/15"
-          : message.role === "developer"
-            ? "mr-auto border-emerald-400/20 bg-emerald-500/[0.08]"
-            : message.role === "admin"
-              ? "mr-auto border-violet-400/20 bg-white/[0.04]"
-              : "mr-auto border-sky-400/20 bg-sky-500/[0.08]",
+        message.deliveryState === "failed"
+          ? "ml-auto border-rose-400/40 bg-rose-500/10"
+          : isCurrentUser
+            ? "ml-auto border-violet-400/30 bg-violet-500/15"
+            : message.role === "developer"
+              ? "mr-auto border-emerald-400/20 bg-emerald-500/[0.08]"
+              : message.role === "admin"
+                ? "mr-auto border-violet-400/20 bg-white/[0.04]"
+                : "mr-auto border-sky-400/20 bg-sky-500/[0.08]",
       )}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -107,6 +112,24 @@ function MessageBubble({
       <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-100">
         {message.content}
       </p>
+      {message.deliveryState === "sending" ? (
+        <span className="mt-1.5 text-[10px] text-slate-400">Sending…</span>
+      ) : message.deliveryState === "failed" ? (
+        <div className="mt-1.5 flex items-center gap-2 text-[11px] text-rose-300">
+          <span>Failed to send</span>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={() => onRetry(message)}
+              className="underline hover:text-rose-200"
+            >
+              Retry
+            </button>
+          ) : null}
+        </div>
+      ) : isCurrentUser ? (
+        <span className="mt-1 text-right text-[10px] text-slate-400/80">Sent</span>
+      ) : null}
     </div>
   );
 }
@@ -223,14 +246,36 @@ export function ConversationView({
     }
   }
 
-  async function sendMessage() {
-    if (readOnly || !draft.trim() || isSending) return;
+  async function sendMessage(retryTarget?: Message) {
+    const text = (retryTarget ? retryTarget.content : draft).trim();
+    if (readOnly || !text || isSending) return;
     setIsSending(true);
+    const tempId = retryTarget?.id ?? `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    if (retryTarget) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, deliveryState: "sending" } : m)),
+      );
+    } else {
+      const optimistic: Message = {
+        id: tempId,
+        role: ((userRole as MessageRole) || (adminMode ? "admin" : externalAccess ? "developer" : "client")),
+        senderId: currentUserId ?? undefined,
+        senderName: "You",
+        content: text,
+        createdAt: new Date().toISOString(),
+        read: true,
+        deliveryState: "sending",
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      setDraft("");
+    }
+
     try {
       const res = await fetch(`/api/projects/${projectId}/messages${querySuffix}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: draft.trim() }),
+        body: JSON.stringify({ content: text }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
@@ -240,12 +285,15 @@ export function ConversationView({
             : json?.error?.message ?? "Failed to send message.",
         );
       }
-      setDraft("");
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
       await loadMessages(true);
     } catch (error) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, deliveryState: "failed" } : m)),
+      );
       toast({
         title: "Message not sent",
-        description: error instanceof Error ? error.message : "Please try again.",
+        description: error instanceof Error ? error.message : "Tap Retry to send again.",
         variant: "error",
       });
     } finally {
@@ -427,6 +475,7 @@ export function ConversationView({
             <MessageBubble
               key={message.id}
               message={message}
+              onRetry={(m) => void sendMessage(m)}
               isCurrentUser={Boolean(
                 (currentUserId && message.senderId === currentUserId) ||
                   (!currentUserId && userRole && message.role === userRole),

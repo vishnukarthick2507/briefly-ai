@@ -559,6 +559,34 @@ export function ProjectOverviewView() {
                 <dd className="text-right font-medium text-slate-200">{project.industry}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-500">Assigned team</dt>
+                <dd className="text-right font-medium text-emerald-300">
+                  {project.assignedDeveloperName ?? "Not assigned yet"}
+                </dd>
+              </div>
+              {project.submittedAt ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="flex items-center gap-1.5 text-slate-500">
+                    <CalendarDays className="size-3.5" aria-hidden />
+                    Submitted
+                  </dt>
+                  <dd className="text-right font-medium text-slate-200">
+                    {formatDate(project.submittedAt)}
+                  </dd>
+                </div>
+              ) : null}
+              {project.assignedAt ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="flex items-center gap-1.5 text-slate-500">
+                    <CheckCircle2 className="size-3.5 text-emerald-400" aria-hidden />
+                    Assigned
+                  </dt>
+                  <dd className="text-right font-medium text-slate-200">
+                    {formatDate(project.assignedAt)}
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-1.5 text-slate-500">
                   <CalendarDays className="size-3.5" aria-hidden />
                   Created

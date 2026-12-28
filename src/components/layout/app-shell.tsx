@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/navigation/logo";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { Button} from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -385,6 +386,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            <NotificationBell />
             {demo ? (
               <span className="hidden items-center gap-1.5 rounded-full border border-violet-400/20 bg-violet-500/[0.08] px-2.5 py-1.5 text-[11px] font-medium text-violet-200 md:inline-flex">
                 <span className="size-1.5 rounded-full bg-violet-400" aria-hidden />

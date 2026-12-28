@@ -11,6 +11,7 @@ import {
 } from "@/lib/server/api";
 import { assignmentSchema } from "@/lib/workflow/schemas";
 import { notifyDeveloperAssigned } from "@/lib/server/notifications";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 
 export const PATCH = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
@@ -37,7 +38,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
 
   const { data: currentProject, error: currentProjectError } = await ctx.supabase
     .from("projects")
-    .select("assigned_developer_id")
+    .select("assigned_developer_id, user_id")
     .eq("id", id)
     .maybeSingle();
   if (currentProjectError) dbError("projects.assignment_lookup", currentProjectError);
@@ -100,6 +101,26 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
       projectTitle: (updatedRow.title as string) ?? "Project",
       developerId: body.developerId,
       assignedAt,
+    });
+    await createInAppNotification({
+      recipientId: currentProject.user_id as string,
+      projectId: id,
+      type: "developer_assigned",
+      eventType: "developer_assigned",
+      title: `Assigned to ${developerName}`,
+      detail: `Your project "${(updatedRow.title as string) ?? "Project"}" is now assigned to ${developerName}.`,
+      href: `/projects/${id}/conversation`,
+      dedupeKey: `assignment:${id}:${body.developerId}:${assignedAt}`,
+    });
+    await createInAppNotification({
+      recipientId: body.developerId,
+      projectId: id,
+      type: "developer_assigned",
+      eventType: "developer_assigned",
+      title: `Project assigned: ${(updatedRow.title as string) ?? "Project"}`,
+      detail: `Your team (${developerName}) has been assigned to this project.`,
+      href: `/developer/projects/${id}`,
+      dedupeKey: `assignment:${id}:dev:${body.developerId}:${assignedAt}`,
     });
   }
 

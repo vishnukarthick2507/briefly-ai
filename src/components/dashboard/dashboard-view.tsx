@@ -22,7 +22,6 @@ import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/form-controls";
-import { Progress } from "@/components/ui/progress";
 import { DashboardSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { isDemoMode } from "@/lib/config";
@@ -35,11 +34,9 @@ import {
   PROJECT_STATUS_META,
 } from "@/lib/status";
 import {
-  averagePercent,
   cn,
   firstName,
   formatDate,
-  percent,
 } from "@/lib/utils";
 import type { Project, ProjectStatus } from "@/types";
 
@@ -57,19 +54,7 @@ function ProjectCard({ project }: { project: Project }) {
   const meta = PROJECT_STATUS_META[project.status];
   const totalRequirements = project.requirements.length;
   const openQuestions = project.questions.filter((question) => question.status === "open").length;
-  const resolvedQuestions = project.questions.length - openQuestions;
-  const active = project.requirements.filter(
-    (requirement) => requirement.approvalStatus !== "rejected",
-  );
-  const approved = active.filter(
-    (requirement) => requirement.approvalStatus === "approved",
-  ).length;
   const latestBrief = project.briefs[0];
-  const progress = averagePercent([
-    percent(approved, active.length),
-    percent(resolvedQuestions, project.questions.length),
-    latestBrief ? 100 : 0,
-  ]);
 
   return (
     <Link
@@ -92,12 +77,11 @@ function ProjectCard({ project }: { project: Project }) {
         {project.description}
       </p>
 
-      <div className="mt-5">
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="text-slate-500">Workspace progress</span>
-          <span className="font-medium text-slate-300">{progress}%</span>
-        </div>
-        <Progress value={progress} className="mt-2" label={`${project.title} progress`} />
+      <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2 text-[11px]">
+        <span className="text-slate-500">Assigned team</span>
+        <span className={project.assignedDeveloperName ? "font-semibold text-emerald-300" : "text-slate-400"}>
+          {project.assignedDeveloperName ?? "Not assigned yet"}
+        </span>
       </div>
 
       <div className="mt-5 grid grid-cols-3 gap-2">

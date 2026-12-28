@@ -12,6 +12,7 @@ import {
 } from "@/lib/server/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadProfileNames } from "@/lib/server/project-repo";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 
 const messageSchema = z.object({
   content: z.string().trim().min(1, "Enter a message before sending.").max(5000),
@@ -133,7 +134,7 @@ export const POST = route(
     const { id } = await params;
     uuidParam(id, "project ID");
 
-    const { ctx, dataClient, userRole } = await resolveMessageContext(request, id);
+    const { ctx, dataClient, project, userRole } = await resolveMessageContext(request, id);
     const validation = await parseJson(request, messageSchema);
 
     const { data, error } = await dataClient
@@ -168,6 +169,31 @@ export const POST = route(
           : userRole === "developer"
             ? "Developer team"
             : "Client";
+
+    // Generate persistent in-app notification for the relevant recipient(s).
+    if (userRole === "developer" || userRole === "admin") {
+      await createInAppNotification({
+        recipientId: project.user_id as string,
+        projectId: id,
+        type: userRole === "developer" ? "developer_message" : "admin_message",
+        eventType: userRole === "developer" ? "developer_message" : "admin_message",
+        title: `New message from ${senderName}`,
+        detail: validation.content.slice(0, 240),
+        href: `/projects/${id}/conversation`,
+        dedupeKey: `msg:${data.id}:owner`,
+      });
+    } else if (userRole === "client" && project.assigned_developer_id) {
+      await createInAppNotification({
+        recipientId: project.assigned_developer_id as string,
+        projectId: id,
+        type: "client_message",
+        eventType: "client_message",
+        title: "New client message",
+        detail: validation.content.slice(0, 240),
+        href: `/developer/projects/${id}`,
+        dedupeKey: `msg:${data.id}:dev`,
+      });
+    }
 
     return NextResponse.json({
       success: true,
