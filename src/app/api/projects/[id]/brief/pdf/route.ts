@@ -143,7 +143,7 @@ export const GET = route(async (_request: Request, context: { params: Promise<{ 
     status: 200,
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="brief-${id}-v${brief.version}.pdf"`,
+      "Content-Disposition": `${adminView ? "inline" : "attachment"}; filename="brief-${id}-v${brief.version}.pdf"`,
     },
   });
 });
