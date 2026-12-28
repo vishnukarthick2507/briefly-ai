@@ -480,7 +480,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
     <div className="min-h-[500px]">
       <SectionHeader
         eyebrow="Project conversation"
-        title={resolvedTitle ?? project.title}
+        title={resolvedTitle ?? "Project conversation"}
         description="Client discussion with the project team"
         action={
           <Badge
