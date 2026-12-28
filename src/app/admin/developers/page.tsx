@@ -35,11 +35,19 @@ export default function AdminDevelopersPage() {
     async function load() {
       setError(null);
       try {
-        const [devRes, projRes] = await Promise.all([
-          fetch("/api/admin/users?role=developer", { cache: "no-store" }),
-          fetch("/api/admin/projects", { cache: "no-store" }),
-        ]);
-        const devJson = await devRes.json();
+        let devRes = await fetch("/api/admin/users?role=developer", { cache: "no-store" });
+        let initialDevJson = await devRes.json();
+        if (devRes.ok && initialDevJson.success && (initialDevJson.data ?? []).length === 0) {
+          const setupRes = await fetch("/api/admin/developer-teams/setup", { method: "POST" });
+          if (!setupRes.ok) {
+            const setupJson = await setupRes.json().catch(() => null);
+            throw new Error(setupJson?.error?.message ?? "Could not create demo developer teams.");
+          }
+          devRes = await fetch("/api/admin/users?role=developer", { cache: "no-store" });
+          initialDevJson = await devRes.json();
+        }
+        const projRes = await fetch("/api/admin/projects", { cache: "no-store" });
+        const devJson = initialDevJson;
         const projJson = await projRes.json();
         if (!devRes.ok || !devJson.success) {
           throw new Error(devJson?.error?.message ?? "Could not load developers.");
