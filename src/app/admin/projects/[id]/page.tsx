@@ -74,18 +74,22 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
 
   async function decide(decision: "accepted" | "rejected") {
     if (!id) return;
+    if (decision === "accepted" && !selectedDeveloper) {
+      setActionMessage("Select Team 1 or Team 2 before accepting this project.");
+      return;
+    }
     const reason = decision === "rejected" ? prompt("Reason for rejection?") ?? "" : undefined;
     const response = await fetch(`/api/admin/projects/${id}/handover`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ decision, reason }),
+      body: JSON.stringify({ decision, reason, developerId: decision === "accepted" ? selectedDeveloper : undefined }),
     });
     const json = await response.json().catch(() => null);
     if (!response.ok || !json?.success) {
       setActionMessage(json?.error?.message ?? "The review decision could not be saved.");
       return;
     }
-    setActionMessage(`Submission ${decision}.`);
+    setActionMessage(decision === "accepted" ? `Submission accepted and assigned to ${developers.find((d) => d.id === selectedDeveloper)?.name ?? "the selected team"}. The client has been notified in the shared project chat.` : "Submission rejected.");
     await refreshDetail(id);
   }
 
@@ -251,7 +255,12 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
           {detail.summary.status === "submitted_for_review" ||
           (detail.summary.status === "developer_clarification_required" && detail.summary.openClarifications === 0) ? (
             <>
-              <button onClick={() => void decide("accepted")} className="rounded-lg bg-emerald-600 px-4 py-2 text-white">
+              <label htmlFor="accept-team" className="sr-only">Choose developer team before accepting</label>
+              <select id="accept-team" value={selectedDeveloper} onChange={(e) => setSelectedDeveloper(e.target.value)} className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-slate-100">
+                <option value="">Select Team 1 or Team 2</option>
+                {developers.map((developer) => <option key={developer.id} value={developer.id}>{developer.name || developer.email}</option>)}
+              </select>
+              <button onClick={() => void decide("accepted")} disabled={!selectedDeveloper} className="rounded-lg bg-emerald-600 px-4 py-2 text-white disabled:opacity-50">
                 Accept
               </button>
               <button onClick={() => void decide("rejected")} className="rounded-lg bg-rose-600 px-4 py-2 text-white">
