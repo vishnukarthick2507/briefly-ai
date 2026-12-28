@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireAdmin, requireUser, dbError } from "@/lib/server/api";
+import { route, parseJson, requireAdmin, requireUser, dbError, ApiError, appendAudit } from "@/lib/server/api";
 import { notifySubmissionDecision } from "@/lib/server/notifications";
 import { handoverDecisionSchema } from "@/lib/workflow/schemas";
 
@@ -7,66 +7,69 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
   const { id } = await context.params;
   const ctx = await requireUser();
   requireAdmin(ctx);
-
   const body = await parseJson(request, handoverDecisionSchema);
 
-  const { data: projectRow } = await ctx.supabase
-    .from("projects")
-    .select("title, user_id")
-    .eq("id", id)
-    .maybeSingle();
-  if (!projectRow) dbError("projects.lookup", { message: "PROJECT_NOT_FOUND" });
+  const { data: project, error: projectError } = await ctx.supabase
+    .from("projects").select("title, user_id, status").eq("id", id).maybeSingle();
+  if (projectError) dbError("projects.lookup", projectError);
+  if (!project) throw new ApiError(404, "NOT_FOUND", "Project not found.");
 
-  const { data: reviewed, error: reviewError } = await ctx.supabase.rpc("review_project_submission", {
-    p_project_id: id,
-    p_decision: body.decision,
-    p_reason: body.reason ?? null,
+  if (!["submitted_for_review", "developer_clarification_required"].includes(project.status)) {
+    throw new ApiError(409, "CONFLICT", "This project is not awaiting a review decision.");
+  }
+  const { count: openClarifications, error: clarificationError } = await ctx.supabase
+    .from("developer_clarification_requests").select("id", { count: "exact", head: true })
+    .eq("project_id", id).eq("status", "open");
+  if (clarificationError) dbError("clarifications.lookup", clarificationError);
+  if ((openClarifications ?? 0) > 0) throw new ApiError(409, "CONFLICT", "Resolve open clarification requests before deciding.");
+
+  if (body.decision === "rejected" && (body.reason ?? "").trim().length < 5) {
+    throw new ApiError(400, "VALIDATION_ERROR", "Please provide a rejection reason of at least 5 characters.");
+  }
+
+  const { data: submission, error: submissionError } = await ctx.supabase
+    .from("project_submissions").select("id, submission_version, decision")
+    .eq("project_id", id).order("submission_version", { ascending: false }).limit(1).maybeSingle();
+  if (submissionError) dbError("submissions.lookup", submissionError);
+  if (!submission) throw new ApiError(404, "NOT_FOUND", "Submission not found.");
+  if (submission.decision) throw new ApiError(409, "CONFLICT", "This submission has already been decided.");
+
+  const decidedAt = new Date().toISOString();
+  const { data: updatedSubmission, error: updateSubmissionError } = await ctx.supabase
+    .from("project_submissions")
+    .update({ decision: body.decision, decision_reason: body.reason?.trim() || null, decided_by: ctx.user.id, decided_at: decidedAt })
+    .eq("id", submission.id).is("decision", null).select("id").maybeSingle();
+  if (updateSubmissionError) dbError("submissions.decide", updateSubmissionError);
+  if (!updatedSubmission) throw new ApiError(409, "CONFLICT", "This submission has already been decided.");
+
+  const { error: updateProjectError } = await ctx.supabase
+    .from("projects").update({ status: body.decision }).eq("id", id);
+  if (updateProjectError) dbError("projects.review_status", updateProjectError);
+
+  await appendAudit(ctx.supabase, {
+    projectId: id,
+    eventType: body.decision === "accepted" ? "handover_accepted" : "handover_rejected",
+    title: body.decision === "accepted" ? "Handover accepted" : "Handover rejected",
+    detail: body.reason?.trim() ?? "",
   });
-  if (reviewError || !reviewed) dbError("review_project_submission", reviewError);
-  const result = reviewed as {
-    submissionId: string;
-    submissionVersion: number;
-    decision: "accepted" | "rejected";
-    status: string;
-  };
 
-  // Create welcome message if project is accepted
   if (body.decision === "accepted") {
-    try {
-      // Check if welcome message already exists (duplicate prevention)
-      const { data: existingWelcome } = await ctx.supabase
-        .from("project_messages")
-        .select("id")
-        .eq("project_id", id)
-        .eq("role", "admin")
-        .ilike("content", "%Welcome to your project%")
-        .maybeSingle();
-
-      if (!existingWelcome) {
-        // Create welcome message
-        await ctx.supabase.from("project_messages").insert({
-          project_id: id,
-          sender_id: ctx.profile.id,
-          role: "admin",
-          content: `Welcome to your project! Our team is ready to begin work on "${projectRow.title}".`,
-        });
-      }
-    } catch (err) {
-      console.error("Failed to create welcome message:", err);
-      // Don't break acceptance if message creation fails
+    const { data: welcome } = await ctx.supabase.from("project_messages").select("id")
+      .eq("project_id", id).eq("role", "admin").ilike("content", "%Welcome to your project%").maybeSingle();
+    if (!welcome) {
+      const { error: messageError } = await ctx.supabase.from("project_messages").insert({
+        project_id: id, sender_id: ctx.user.id, role: "admin",
+        content: `Welcome to your project! Our team is ready to begin work on "${project.title}".`,
+      });
+      if (messageError) console.error("Failed to create welcome message:", messageError);
     }
   }
 
   await notifySubmissionDecision({
-    projectId: id,
-    projectTitle: projectRow.title as string,
-    ownerId: projectRow.user_id as string,
-    submissionId: result.submissionId,
-    submissionVersion: result.submissionVersion,
-    decision: result.decision,
-    reason: body.reason ?? null,
+    projectId: id, projectTitle: project.title as string, ownerId: project.user_id as string,
+    submissionId: submission.id, submissionVersion: submission.submission_version,
+    decision: body.decision, reason: body.reason ?? null,
   });
 
-  const newStatus = result.status;
-  return NextResponse.json({ success: true, data: { decision: body.decision, status: newStatus }, error: null });
+  return NextResponse.json({ success: true, data: { decision: body.decision, status: body.decision }, error: null });
 });
