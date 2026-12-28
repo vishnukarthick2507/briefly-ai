@@ -22,6 +22,14 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
     }
   }
 
+  const { data: currentProject, error: currentProjectError } = await ctx.supabase
+    .from("projects").select("assigned_developer_id").eq("id", id).maybeSingle();
+  if (currentProjectError) dbError("projects.assignment_lookup", currentProjectError);
+  if (!currentProject) throw new ApiError(404, "NOT_FOUND", "Project not found.");
+  if ((currentProject.assigned_developer_id ?? null) === (body.developerId ?? null)) {
+    return NextResponse.json({ success: true, data: { developerId: body.developerId, unchanged: true }, error: null });
+  }
+
   const assignedAt = body.developerId ? new Date().toISOString() : null;
   const { data: updatedRow, error } = await ctx.supabase
     .from("projects")
