@@ -267,7 +267,7 @@ If the Supabase settings are empty, the app runs a labelled demo that keeps data
 
 ## Build and deploy
 
-The site runs on Vercel, and a push to `main` publishes it. For your own copy, import the repository in Vercel and add the settings above. Turn on **Anonymous sign-ins** in Supabase Auth, because guest workspaces depend on it. Link your Supabase project, back it up, then apply migrations:
+The site runs on Vercel. For your own copy, import the repository in Vercel and add the settings above. Turn on **Anonymous sign-ins** in Supabase Auth, because guest workspaces depend on it. Link your Supabase project, back it up, then apply migrations:
 
 ~~~sh
 npx supabase link --project-ref YOUR_PROJECT_REF
