@@ -52,6 +52,7 @@ interface ConversationViewProps {
   assignedDeveloperId?: string | null;
   readOnly?: boolean;
   demoMessages?: DemoMessage[];
+  adminMode?: boolean;
 }
 
 function MessageBubble({
@@ -99,9 +100,10 @@ function MessageBubble({
   );
 }
 
-export function ConversationView({ projectId, projectTitle, assignedDeveloperName, assignedDeveloperId, readOnly, demoMessages }: ConversationViewProps) {
+export function ConversationView({ projectId, projectTitle, assignedDeveloperName, assignedDeveloperId, readOnly, demoMessages, adminMode = false }: ConversationViewProps) {
   const { ready, projects } = useProjects();
   const project = projects.find((p) => p.id === projectId);
+  const canLoadConversation = adminMode || Boolean(project);
   const resolvedTitle = projectTitle ?? project?.title;
   const resolvedDeveloperName = assignedDeveloperName ?? project?.assignedDeveloperName;
   void assignedDeveloperId;
@@ -150,7 +152,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
   }
 
   async function fetchMessagesData(): Promise<{ messages: ProjectMessageRow[]; role: string | null; userId: string | null; readMessageIds: string[] }> {
-    const res = await fetch(`/api/projects/${projectId}/messages`, { cache: "no-store" });
+    const res = await fetch(`/api/projects/${projectId}/messages${adminMode ? "?admin=1" : ""}`, { cache: "no-store" });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
       throw new Error(typeof json?.error === "string" ? json.error : "Failed to load messages.");
@@ -165,7 +167,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
 
   // Load messages and update all conversation state (used after sending)
   async function loadMessages() {
-    if (!project) return;
+    if (!canLoadConversation) return;
     setIsSending(true);
     try {
       const data = await fetchMessagesData();
@@ -194,7 +196,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
     if (!draft.trim() || isSending) return;
     setIsSending(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/messages`, {
+      const res = await fetch(`/api/projects/${projectId}/messages${adminMode ? "?admin=1" : ""}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: draft }),
@@ -233,7 +235,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
 
   // Message fetch function - returns messages array, does not set messages state
   async function fetchMessages(): Promise<Message[]> {
-    if (!project) return [];
+    if (!canLoadConversation) return [];
     try {
       const data = await fetchMessagesData();
       setUserRole(data.role);
@@ -270,7 +272,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
   // Initial load
   useEffect(() => {
     let active = true;
-    if (!project) {
+    if (!canLoadConversation) {
       return () => {
         active = false;
       };
@@ -305,7 +307,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
 
   // Mark as read when conversation is viewed
   useEffect(() => {
-    if (!project || !ready || messages.length === 0 || !currentUserId) return;
+    if (!canLoadConversation || !ready || messages.length === 0 || !currentUserId) return;
     let active = true;
     async function markRead() {
       const marked = await markMessagesAsRead(messages, currentUserId, readIds);
@@ -323,7 +325,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
 
   // Poll for new messages every 3 seconds when tab is visible
   useEffect(() => {
-    if (!project || !ready || (demoMessages && demoMessages.length > 0)) return;
+    if (!canLoadConversation || !ready || (demoMessages && demoMessages.length > 0)) return;
 
     let intervalId: NodeJS.Timeout | null = null;
     let latestMessageId: string | null = null;
@@ -392,7 +394,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
   }, [project, ready]);
 
 
-  if (!ready || !project) {
+  if (!ready || (!project && !adminMode)) {
     return (
       <div className="min-h-[500px] flex items-center justify-center">
         <Loader2 className="h-16 w-16 text-violet-400/60" aria-hidden />
@@ -407,7 +409,7 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
       <div className="min-h-[500px]">
         <SectionHeader
           eyebrow="Client conversation"
-          title={resolvedTitle ?? project.title}
+          title={resolvedTitle ?? "Project conversation"}
           description="Project discussion with our team"
           action={
             <Badge
