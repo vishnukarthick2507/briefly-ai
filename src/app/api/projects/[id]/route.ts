@@ -1,11 +1,35 @@
 import { assertCanEdit, requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireCustomer, dbError, ApiError } from "@/lib/server/api";
+import { route, requireCustomer, dbError, ApiError, uuidParam } from "@/lib/server/api";
 import { updateProjectSchema } from "@/lib/workflow/schemas";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export const GET = route(async (_request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
+  uuidParam(id, "project ID");
   const ctx = await requireCustomer();
+
+  if (!ctx.isAnonymous && ctx.profile.role === "developer") {
+    const adminClient = createSupabaseAdminClient();
+    const { data: row } = await adminClient
+      .from("projects")
+      .select("user_id, assigned_developer_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (!row) {
+      return NextResponse.json({ success: false, data: null, error: { code: "NOT_FOUND", message: "Project not found." } }, { status: 404 });
+    }
+    if (row.assigned_developer_id !== ctx.user.id) {
+      return NextResponse.json({ success: false, data: null, error: { code: "FORBIDDEN", message: "This project is not assigned to your developer team." } }, { status: 403 });
+    }
+    const names = await loadProfileNames(adminClient, [row.user_id, row.assigned_developer_id]);
+    const project = await loadProject(adminClient, id, names);
+    if (!project) {
+      return NextResponse.json({ success: false, data: null, error: { code: "NOT_FOUND", message: "Project not found." } }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, data: project, error: null });
+  }
+
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   const names = await loadProfileNames(ctx.supabase, [
     access.row.user_id,

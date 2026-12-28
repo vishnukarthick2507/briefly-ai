@@ -121,7 +121,7 @@ export default function AdminDevelopersPage() {
             Manage developer profiles, workload and project assignments.
           </p>
         </div>
-        <div className="flex gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link href="/admin" className="text-violet-300 hover:underline">
             Dashboard
           </Link>
@@ -130,6 +130,12 @@ export default function AdminDevelopersPage() {
           </Link>
           <Link href="/admin/users" className="text-violet-300 hover:underline">
             Users
+          </Link>
+          <Link
+            href="/developer/login"
+            className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+          >
+            Open Developer Portal ↗
           </Link>
         </div>
       </div>

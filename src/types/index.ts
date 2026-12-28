@@ -326,6 +326,7 @@ export interface Project {
   clarifications?: DeveloperClarification[];
   assignedDeveloperId?: string | null;
   assignedDeveloperName?: string | null;
+  assignedAt?: string | null;
   ownerName?: string | null;
   ownerEmail?: string | null;
 }

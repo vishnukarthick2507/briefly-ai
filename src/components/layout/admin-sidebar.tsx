@@ -10,11 +10,12 @@ import {
   Clipboard,
   MessageCircle,
   Settings,
+  Code2,
 } from "lucide-react";
 
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/admin") return pathname === "/admin";
-  return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 const ADMIN_NAV_ITEMS = [
@@ -24,6 +25,7 @@ const ADMIN_NAV_ITEMS = [
   { label: "Submissions", href: "/admin/submissions", icon: Folder },
   { label: "Projects", href: "/admin/projects", icon: Folder },
   { label: "Developers", href: "/admin/developers", icon: Clipboard },
+  { label: "Developer Portal", href: "/developer/login", icon: Code2 },
   { label: "Notifications", href: "/admin/notifications", icon: MessageCircle },
   { label: "Settings", href: "/admin/settings", icon: Settings },
 ];

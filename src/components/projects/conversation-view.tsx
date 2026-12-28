@@ -1,22 +1,16 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import {
-  MessageCircleQuestion,
-  Loader2,
-  UserCheck,
-} from "lucide-react";
+import { Code2, Loader2, Send, ShieldCheck, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, SectionHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useProjects } from "@/lib/providers/project-provider";
 
-// Message role types
 type MessageRole = "client" | "admin" | "developer" | "ai";
 
-// Message interface
 interface Message {
   id: string;
   role: MessageRole;
@@ -32,11 +26,11 @@ interface ProjectMessageRow {
   project_id: string;
   sender_id: string;
   role: "client" | "admin" | "developer";
+  sender_name?: string;
   content: string;
   created_at: string;
 }
 
-// Conversation view props
 interface DemoMessage {
   id: string;
   role: MessageRole;
@@ -53,6 +47,28 @@ interface ConversationViewProps {
   readOnly?: boolean;
   demoMessages?: DemoMessage[];
   adminMode?: boolean;
+  /** True when mounted in the authenticated Developer Portal outside client ProjectProvider. */
+  externalAccess?: boolean;
+}
+
+function RoleIcon({ role }: { role: MessageRole }) {
+  if (role === "admin") return <ShieldCheck className="size-3.5 text-violet-300" aria-hidden />;
+  if (role === "developer") return <Code2 className="size-3.5 text-emerald-300" aria-hidden />;
+  return <User className="size-3.5 text-sky-300" aria-hidden />;
+}
+
+function roleBadgeTone(role: MessageRole): "violet" | "green" | "sky" | "neutral" {
+  if (role === "admin") return "violet";
+  if (role === "developer") return "green";
+  if (role === "client") return "sky";
+  return "neutral";
+}
+
+function roleLabel(role: MessageRole): string {
+  if (role === "admin") return "Admin";
+  if (role === "developer") return "Developer";
+  if (role === "client") return "Client";
+  return "Briefly AI";
 }
 
 function MessageBubble({
@@ -64,52 +80,57 @@ function MessageBubble({
 }) {
   return (
     <div
-      key={message.id}
       className={cn(
-        "flex items-start gap-3 rounded-xl p-4 mb-2",
-        "transition-all duration-200",
-        isCurrentUser ? "ml-auto" : "mr-auto"
+        "flex flex-col max-w-[85%] rounded-2xl border p-3.5 transition",
+        isCurrentUser
+          ? "ml-auto border-violet-400/30 bg-violet-500/15"
+          : message.role === "developer"
+            ? "mr-auto border-emerald-400/20 bg-emerald-500/[0.08]"
+            : message.role === "admin"
+              ? "mr-auto border-violet-400/20 bg-white/[0.04]"
+              : "mr-auto border-sky-400/20 bg-sky-500/[0.08]",
       )}
     >
-      <div className="flex-shrink-0">
-        <Badge
-          tone={message.role === "admin" ? "violet" : message.role === "developer" ? "violet" : "amber"}
-          className="size-3"
-        >
-          {message.role === "admin"
-            ? <UserCheck className="size-3" aria-hidden />
-            : message.role === "developer"
-              ? <UserCheck className="size-3" aria-hidden />
-              : message.role === "client"
-                ? <MessageCircleQuestion className="size-3" aria-hidden />
-                : <MessageCircleQuestion className="size-3" aria-hidden />}
-        </Badge>
+      <div className="flex flex-wrap items-center gap-2">
+        <RoleIcon role={message.role} />
+        <span className="text-xs font-semibold text-white">{message.senderName}</span>
+        <Badge tone={roleBadgeTone(message.role)}>{roleLabel(message.role)}</Badge>
+        <span className="text-[10px] text-slate-400">
+          {new Date(message.createdAt).toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </span>
       </div>
-      <div className="flex-1 min-w-0">
-        <p className={cn("text-sm font-medium", message.role === "client" ? "text-slate-100" : "text-white")}>
-          {message.senderName}
-        </p>
-        <p className={cn("mt-1 text-[12px] leading-relaxed", message.role === "client" ? "text-slate-200/90" : "text-white/80")}>
-          {message.content}
-        </p>
-        <p className={cn("mt-1 text-[10px]", message.role === "client" ? "text-slate-400/80" : "text-violet-300/70")}>
-          {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-        </p>
-      </div>
+      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-100">
+        {message.content}
+      </p>
     </div>
   );
 }
 
-export function ConversationView({ projectId, projectTitle, assignedDeveloperName, assignedDeveloperId, readOnly, demoMessages, adminMode = false }: ConversationViewProps) {
+export function ConversationView({
+  projectId,
+  projectTitle,
+  assignedDeveloperName,
+  assignedDeveloperId,
+  readOnly,
+  demoMessages,
+  adminMode = false,
+  externalAccess = false,
+}: ConversationViewProps) {
   const { ready, projects } = useProjects();
   const project = projects.find((p) => p.id === projectId);
-  const canLoadConversation = adminMode || Boolean(project);
+  const canLoadConversation = adminMode || externalAccess || Boolean(project);
   const resolvedTitle = projectTitle ?? project?.title;
-  const resolvedDeveloperName = assignedDeveloperName ?? project?.assignedDeveloperName;
+  const [resolvedDevName, setResolvedDevName] = useState<string | null>(
+    assignedDeveloperName ?? project?.assignedDeveloperName ?? null,
+  );
   void assignedDeveloperId;
   const { toast } = useToast();
 
-  // Message state
   const [messages, setMessages] = useState<Message[]>(() =>
     demoMessages && demoMessages.length > 0
       ? demoMessages.map((m) => ({
@@ -125,21 +146,26 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
   );
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(!(demoMessages && demoMessages.length > 0));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
+  const querySuffix = adminMode ? "?admin=1" : "";
+
   function mapRow(row: ProjectMessageRow, viewerId: string | null): Message {
+    const fallbackName =
+      row.role === "admin"
+        ? "Admin team"
+        : row.role === "developer"
+          ? resolvedDevName || "Developer team"
+          : "Client";
     const senderName =
       row.sender_id === viewerId
         ? "You"
-        : row.role === "admin"
-          ? "Admin team"
-          : row.role === "developer"
-            ? "Developer"
-            : "Client";
+        : row.sender_name || fallbackName;
     return {
       id: row.id,
       role: row.role,
@@ -151,163 +177,146 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
     };
   }
 
-  async function fetchMessagesData(): Promise<{ messages: ProjectMessageRow[]; role: string | null; userId: string | null; readMessageIds: string[] }> {
-    const res = await fetch(`/api/projects/${projectId}/messages${adminMode ? "?admin=1" : ""}`, { cache: "no-store" });
+  async function fetchMessagesData(): Promise<{
+    messages: ProjectMessageRow[];
+    role: string | null;
+    userId: string | null;
+    assignedDeveloperName: string | null;
+    readMessageIds: string[];
+  }> {
+    const res = await fetch(`/api/projects/${projectId}/messages${querySuffix}`, {
+      cache: "no-store",
+    });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
-      throw new Error(typeof json?.error === "string" ? json.error : "Failed to load messages.");
+      throw new Error(
+        typeof json?.error === "string"
+          ? json.error
+          : json?.error?.message ?? "Failed to load messages.",
+      );
     }
     return {
       messages: (json.messages ?? []) as ProjectMessageRow[],
       role: (json.role ?? null) as string | null,
       userId: (json.userId ?? null) as string | null,
+      assignedDeveloperName: (json.assignedDeveloperName ?? null) as string | null,
       readMessageIds: (json.readMessageIds ?? []) as string[],
     };
   }
 
-  // Load messages and update all conversation state (used after sending)
-  async function loadMessages() {
+  async function loadMessages(scroll = false) {
     if (!canLoadConversation) return;
-    setIsSending(true);
     try {
       const data = await fetchMessagesData();
       setUserRole(data.role);
       setCurrentUserId(data.userId);
       setReadIds(data.readMessageIds);
+      if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
       setMessages(data.messages.map((row) => mapRow(row, data.userId)));
+      if (scroll) {
+        window.setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        }, 50);
+      }
     } catch (error) {
       console.error("Error loading messages:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load messages. Please try again.",
-        variant: "error",
-      });
-    } finally {
-      setIsSending(false);
-      if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      }
     }
   }
 
-  // Send message via the server API (cookie session)
   async function sendMessage() {
-    if (readOnly) return;
-    if (!draft.trim() || isSending) return;
+    if (readOnly || !draft.trim() || isSending) return;
     setIsSending(true);
     try {
-      const res = await fetch(`/api/projects/${projectId}/messages${adminMode ? "?admin=1" : ""}`, {
+      const res = await fetch(`/api/projects/${projectId}/messages${querySuffix}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: draft }),
+        body: JSON.stringify({ content: draft.trim() }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
         throw new Error(
           typeof json?.error === "string"
             ? json.error
-            : json?.error?.message ?? "Failed to send message. Please try again.",
+            : json?.error?.message ?? "Failed to send message.",
         );
       }
       setDraft("");
-      toast({
-        title: "Message sent",
-        description: "Your message has been sent successfully.",
-      });
-      await loadMessages();
+      await loadMessages(true);
     } catch (error) {
-      console.error("Error sending message:", error);
       toast({
-        title: "Error",
-        description:
-          error instanceof Error && error.message
-            ? error.message
-            : "Failed to send message. Please try again.",
+        title: "Message not sent",
+        description: error instanceof Error ? error.message : "Please try again.",
         variant: "error",
       });
     } finally {
       setIsSending(false);
-      if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      }
     }
   }
 
-  // Message fetch function - returns messages array, does not set messages state
-  async function fetchMessages(): Promise<Message[]> {
-    if (!canLoadConversation) return [];
+  async function markMessagesAsRead(
+    messagesList: Message[],
+    viewerId: string | null,
+    existingReadIds: string[],
+  ) {
+    if (!viewerId) return [];
+    const unreadIds = messagesList
+      .filter((m) => m.senderId && m.senderId !== viewerId && !existingReadIds.includes(m.id))
+      .map((m) => m.id);
+    if (unreadIds.length === 0) return [];
     try {
-      const data = await fetchMessagesData();
-      setUserRole(data.role);
-      setCurrentUserId(data.userId);
-      setReadIds(data.readMessageIds);
-      return data.messages.map((row) => mapRow(row, data.userId));
-    } catch (err) {
-      console.error("fetchMessages error:", err);
-      return [];
-    }
-  }
-
-  // Mark messages as read via the API
-  async function markMessagesAsRead(messagesList: Message[], viewerId: string | null, existingReadIds: string[]) {
-    try {
-      if (!viewerId) return [];
-      const unreadIds = messagesList
-        .filter((m) => m.senderId && m.senderId !== viewerId && !existingReadIds.includes(m.id))
-        .map((m) => m.id);
-      if (unreadIds.length === 0) return [];
-      const res = await fetch(`/api/projects/${projectId}/messages/read`, {
+      const res = await fetch(`/api/projects/${projectId}/messages/read${querySuffix}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messageIds: unreadIds }),
       });
       if (!res.ok) return [];
       return unreadIds;
-    } catch (err) {
-      console.error("markMessagesAsRead error:", err);
+    } catch {
       return [];
     }
   }
 
-  // Initial load
   useEffect(() => {
     let active = true;
-    if (!canLoadConversation) {
+    if (!canLoadConversation || (demoMessages && demoMessages.length > 0)) {
+      setInitialLoading(false);
       return () => {
         active = false;
       };
     }
-    if (demoMessages && demoMessages.length > 0) {
-      return () => {
-        active = false;
-      };
-    }
-    async function initialLoad() {
+
+    async function initial() {
       try {
         const data = await fetchMessagesData();
         if (!active) return;
-        const mapped = data.messages.map((row) => mapRow(row, data.userId));
         setUserRole(data.role);
         setCurrentUserId(data.userId);
         setReadIds(data.readMessageIds);
+        if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
+        const mapped = data.messages.map((row) => mapRow(row, data.userId));
         setMessages(mapped);
         setUnreadCount(
-          mapped.filter((m) => m.senderId && m.senderId !== data.userId && !data.readMessageIds.includes(m.id)).length,
+          mapped.filter(
+            (m) => m.senderId && m.senderId !== data.userId && !data.readMessageIds.includes(m.id),
+          ).length,
         );
       } catch (err) {
-        console.error("fetchMessages error:", err);
+        console.error("initialLoad messages error:", err);
+      } finally {
+        if (active) setInitialLoading(false);
       }
     }
-    void initialLoad();
+
+    void initial();
     return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectId, project]);
+  }, [projectId, canLoadConversation, adminMode, externalAccess]);
 
-  // Mark as read when conversation is viewed
   useEffect(() => {
-    if (!canLoadConversation || !ready || messages.length === 0 || !currentUserId) return;
+    if (!canLoadConversation || messages.length === 0 || !currentUserId) return;
+    if (demoMessages && demoMessages.length > 0) return;
     let active = true;
     async function markRead() {
       const marked = await markMessagesAsRead(messages, currentUserId, readIds);
@@ -321,252 +330,148 @@ export function ConversationView({ projectId, projectTitle, assignedDeveloperNam
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages.length, project, ready, currentUserId]);
+  }, [messages.length, currentUserId, canLoadConversation]);
 
-  // Poll for new messages every 3 seconds when tab is visible
+  // Poll every 3 seconds when tab is visible so Client, Team, and Admin stay in sync.
   useEffect(() => {
-    if (!canLoadConversation || !ready || (demoMessages && demoMessages.length > 0)) return;
+    if (!canLoadConversation || (demoMessages && demoMessages.length > 0)) return;
+    let paused = false;
 
-    let intervalId: NodeJS.Timeout | null = null;
-    let latestMessageId: string | null = null;
-    let isPaused = false;
-
-    // Run once immediately to set baseline
-    void (async () => {
-      const msgs = await fetchMessages();
-      if (msgs.length > 0) {
-        latestMessageId = msgs[msgs.length - 1].id;
-      }
-    })();
-
-    function fetchNewMessages() {
-      if (isPaused) return;
-      fetchMessages().then((newMessages) => {
-        if (newMessages.length === 0) return;
-
-        // Avoid duplicate messages by comparing last ID
-        if (latestMessageId && newMessages[newMessages.length - 1].id === latestMessageId) {
-          return;
-        }
-
-        setMessages((prev) => {
-          // Only add messages that are not already shown (avoid duplicate keys)
-          const existingIds = new Set(prev.map((m) => m.id));
-          const fresh = newMessages.filter((m) => !existingIds.has(m.id));
-          if (fresh.length === 0) return prev;
-          // Prevent adding more than 5 new messages per poll to avoid explosion
-          return [...prev, ...fresh.slice(0, 5)];
+    const timer = setInterval(() => {
+      if (paused || document.visibilityState !== "visible") return;
+      void fetchMessagesData()
+        .then((data) => {
+          setUserRole(data.role);
+          setCurrentUserId(data.userId);
+          if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
+          const mapped = data.messages.map((row) => mapRow(row, data.userId));
+          setMessages((prev) => {
+            if (
+              prev.length === mapped.length &&
+              prev[prev.length - 1]?.id === mapped[mapped.length - 1]?.id
+            ) {
+              return prev;
+            }
+            return mapped;
+          });
+        })
+        .catch(() => {
+          // Silent background poll retry on next tick.
         });
+    }, 3000);
 
-        // Update latest message ID for next poll
-        if (newMessages.length > 0) {
-          latestMessageId = newMessages[newMessages.length - 1].id;
-        }
-      }).catch((err) => {
-        console.error("Polling error:", err);
-        // Don't break conversation on polling error
-      });
+    function onVisibility() {
+      paused = document.visibilityState !== "visible";
     }
-
-    // Start polling interval
-    intervalId = setInterval(fetchNewMessages, 3000);
-
-    // Tab visibility change listener - pause/resume polling
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        isPaused = false;
-        // Polling already running, just resume
-      } else {
-        isPaused = true;
-        // Polling is paused
-      }
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [project, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, canLoadConversation, adminMode, externalAccess]);
 
-
-  if (!ready || (!project && !adminMode)) {
+  if (!canLoadConversation && !ready) {
     return (
-      <div className="min-h-[500px] flex items-center justify-center">
-        <Loader2 className="h-16 w-16 text-violet-400/60" aria-hidden />
-        <p className="mt-4 text-slate-500">Loading conversation…</p>
-      </div>
+      <Card className="flex min-h-[260px] items-center justify-center p-6 text-slate-400">
+        <Loader2 className="mr-2 size-5 animate-spin text-violet-400" aria-hidden />
+        Loading conversation…
+      </Card>
     );
   }
 
-  // Client conversation view (no internal chat)
-  if (userRole === "client") {
-    return (
-      <div className="min-h-[500px]">
-        <SectionHeader
-          eyebrow="Client conversation"
-          title={resolvedTitle ?? "Project conversation"}
-          description="Project discussion with our team"
-          action={
-            <Badge
-              tone="violet"
-              className="ml-2"
-            >{unreadCount}</Badge>
-          }
-        />
+  const effectiveDevName = assignedDeveloperName ?? resolvedDevName ?? project?.assignedDeveloperName;
 
-        <Card className="p-4">
-          <div className="conversation-messages space-y-4" role="list">
-            {messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                isCurrentUser={message.role === (userRole ?? "client")}
-              />
-            ))}
-
-            {/* No more messages indicator */}
-            {messages.length === 0 && (
-              <p className="text-slate-400/70 text-sm italic">No messages yet</p>
-            )}
-          </div>
-        </Card>
-
-        {/* Message input */}
-        <Card className="p-4 border-t border-white/[0.05]">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage();
-            }}
-            className="space-y-3"
-          >
-            <div className="flex gap-3">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder="Type a message…"
-                disabled={isSending || !!readOnly}
-                className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
-                aria-label="Type a message"
-              />
-              <Button
-                type="submit"
-                disabled={!draft.trim() || isSending || !!readOnly}
-                className="rounded-border py-2 px-4"
-              >
-                {isSending ? "Sending…" : "Send"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-      </div>
-    );
-  }
-
-  // Admin/developer sees conversation
   return (
-    <div className="min-h-[500px]">
-      <SectionHeader
-        eyebrow="Project conversation"
-        title={resolvedTitle ?? "Project conversation"}
-        description="Client discussion with the project team"
-        action={
-          <Badge
-            tone="violet"
-            className="ml-2"
-          >{unreadCount}</Badge>
-        }
-      />
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-white/[0.02] px-5 py-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-300">
+            Shared project conversation
+          </p>
+          <h3 className="mt-0.5 text-base font-semibold text-white">
+            {resolvedTitle ?? "Project conversation"}
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {effectiveDevName
+              ? `Client, ${effectiveDevName}, and Admin share this live thread.`
+              : "Client and Admin conversation. Once accepted, the assigned team joins this thread."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {effectiveDevName ? (
+            <Badge tone="green" dot>
+              {effectiveDevName}
+            </Badge>
+          ) : null}
+          {unreadCount > 0 ? <Badge tone="violet">{unreadCount} new</Badge> : null}
+        </div>
+      </div>
 
-      <Card className="p-4 space-y-4">
-        {/* Client Conversation Section */}
-        <h3 className="text-sm font-semibold text-white mb-2">Client conversation</h3>
-        <p className="text-slate-400/70 text-sm mb-3">
-          Messages between you, the client, and assigned developer
-        </p>
-
-        <div className="conversation-messages space-y-4" role="list">
-          {messages.map((message) => (
+      <div className="max-h-[460px] min-h-[220px] space-y-3 overflow-y-auto p-5" role="list">
+        {initialLoading ? (
+          <div className="flex items-center justify-center py-12 text-sm text-slate-400">
+            <Loader2 className="mr-2 size-4 animate-spin text-violet-400" aria-hidden />
+            Loading messages…
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/10 py-10 text-center">
+            <p className="text-sm text-slate-300">No messages yet</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Start the conversation below. Updates appear automatically every few seconds.
+            </p>
+          </div>
+        ) : (
+          messages.map((message) => (
             <MessageBubble
               key={message.id}
               message={message}
-              isCurrentUser={message.role === (userRole ?? "admin")}
+              isCurrentUser={Boolean(
+                (currentUserId && message.senderId === currentUserId) ||
+                  (!currentUserId && userRole && message.role === userRole),
+              )}
             />
-          ))}
-
-          {/* No more messages */}
-          {messages.length === 0 && (
-            <p className="text-slate-400/70 text-sm italic">No messages yet</p>
-          )}
-        </div>
-
-        {/* Message input area */}
-        <Card className="p-4 border-t border-white/[0.05]">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (userRole === "admin" || userRole === "developer") {
-                sendMessage();
-              } else {
-                sendMessage();
-              }
-            }}
-            className="space-y-3"
-          >
-            <div className="flex gap-3">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder={userRole === "admin" || userRole === "developer" ? "Type a message to the client…" : "Type a message…"}
-                disabled={isSending || !!readOnly}
-                className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
-                aria-label="Type a message"
-              />
-              <Button
-                type="submit"
-                disabled={!draft.trim() || isSending || !!readOnly}
-                className="rounded-border py-2 px-4"
-              >
-                {isSending ? "Sending…" : "Send"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-
-        {/* Developer assignment info */}
-        {userRole === "admin" && (
-          <div className="mt-4 p-3 rounded-xl border border-violet-500/20 bg-violet-500/05">
-            <p className="text-xs font-medium uppercase tracking-[0.1em] text-violet-300/80">
-              Assigned developer
-            </p>
-            <p className="mt-1 text-slate-300">
-              {resolvedDeveloperName || "Not assigned yet"}
-            </p>
-            <p className="mt-2 text-violet-300/50 text-xs">
-              Assign a developer to enable client delegation.
-            </p>
-          </div>
+          ))
         )}
-      </Card>
-    </div>
+        <div ref={messagesEndRef} />
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendMessage();
+        }}
+        className="border-t border-white/[0.06] bg-white/[0.015] p-4"
+      >
+        <div className="flex gap-2.5">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={
+              readOnly
+                ? "Read-only conversation"
+                : userRole === "admin"
+                  ? "Reply as Admin…"
+                  : userRole === "developer"
+                    ? "Reply as assigned developer team…"
+                    : "Message your assigned team…"
+            }
+            disabled={isSending || Boolean(readOnly)}
+            className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none focus:ring-2 focus:ring-violet-400/20"
+            aria-label="Type a message"
+          />
+          <Button
+            type="submit"
+            disabled={!draft.trim() || isSending || Boolean(readOnly)}
+            loading={isSending}
+            leftIcon={<Send className="size-4" aria-hidden />}
+          >
+            Send
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

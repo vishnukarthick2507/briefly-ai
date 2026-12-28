@@ -593,6 +593,7 @@ export async function loadProjectsByIds(
       assignedDeveloperName: row.assigned_developer_id
         ? (profileNames?.get(row.assigned_developer_id) ?? null)
         : null,
+      assignedAt: row.assigned_at,
       ownerName: owner ? (profileNames?.get(owner.user_id) ?? null) : null,
       ownerEmail: null,
     };

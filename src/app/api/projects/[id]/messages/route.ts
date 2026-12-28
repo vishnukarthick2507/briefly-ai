@@ -1,159 +1,180 @@
 import { NextResponse } from "next/server";
-import { dbError, requireAdmin, requireCustomer, requireUser } from "@/lib/server/api";
 import { z } from "zod";
+import {
+  route,
+  parseJson,
+  dbError,
+  requireAdmin,
+  requireCustomer,
+  requireUser,
+  ApiError,
+  uuidParam,
+} from "@/lib/server/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { loadProfileNames } from "@/lib/server/project-repo";
 
-// Schema for message content
 const messageSchema = z.object({
-  content: z.string().min(1).max(5000),
+  content: z.string().trim().min(1, "Enter a message before sending.").max(5000),
 });
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const adminView = new URL(request.url).searchParams.get("admin") === "1";
-    const ctx = adminView ? await requireUser() : await requireCustomer();
-    if (adminView) { requireAdmin(ctx); ctx.profile.role = "admin"; }
-    const supabase = ctx.supabase;
-    const user = ctx.user;
-    const profile = ctx.profile;
+async function resolveMessageContext(request: Request, projectId: string) {
+  const adminView = new URL(request.url).searchParams.get("admin") === "1";
+  const ctx = adminView ? await requireUser() : await requireCustomer();
+  if (adminView) {
+    requireAdmin(ctx);
+    ctx.profile.role = "admin";
+  }
 
+  const isDeveloper = !adminView && !ctx.isAnonymous && ctx.profile.role === "developer";
+  const dataClient = adminView || isDeveloper ? createSupabaseAdminClient() : ctx.supabase;
+
+  const { data: project, error: projError } = await dataClient
+    .from("projects")
+    .select("user_id, status, assigned_developer_id")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (projError || !project) {
+    throw new ApiError(404, "NOT_FOUND", "Project not found.");
+  }
+
+  const { data: membership } = await dataClient
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", ctx.user.id)
+    .maybeSingle();
+
+  const userRole = ctx.profile.role;
+  const isOwner = project.user_id === ctx.user.id;
+  const isAssignedDeveloper = project.assigned_developer_id === ctx.user.id;
+
+  const allowed = adminView
+    ? userRole === "admin"
+    : userRole === "developer"
+      ? isAssignedDeveloper || membership?.role === "owner" || membership?.role === "editor"
+      : userRole === "admin"
+        ? true
+        : isOwner || Boolean(membership);
+
+  if (!allowed) {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to access this conversation.");
+  }
+
+  return { ctx, dataClient, project, userRole, adminView, isAssignedDeveloper };
+}
+
+export const GET = route(
+  async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params;
+    uuidParam(id, "project ID");
 
-    // Check project access
-    const { data: project, error: projError } = await supabase
-      .from("projects")
-      .select("user_id, status, assigned_developer_id")
-      .eq("id", id)
-      .maybeSingle();
+    const { ctx, dataClient, project, userRole } = await resolveMessageContext(request, id);
 
-    if (projError || !project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
-
-    // Check membership
-    const { data: membership } = await supabase
-      .from("project_members")
-      .select("role")
+    const { data: messages, error } = await dataClient
+      .from("project_messages")
+      .select("*")
       .eq("project_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
+      .order("created_at", { ascending: true });
 
-    const userRole = profile.role;
-    const isProjectOwner = project.user_id === user.id;
-    const isAssignedDeveloper = project.assigned_developer_id === user.id;
+    if (error) dbError("messages/get", error);
 
-    // Determine who can read messages
-    let canRead = false;
-    const query = supabase.from("project_messages").select("*").eq("project_id", id);
+    const senderIds = Array.from(
+      new Set((messages ?? []).map((m: { sender_id: string }) => m.sender_id)),
+    );
+    const names = await loadProfileNames(dataClient, senderIds);
 
-    if (userRole === "admin") {
-      // Admins are not project members. They can read all messages.
-      canRead = true;
-    } else if (userRole === "client") {
-      // Clients can read messages in their own project only.
-      canRead = isProjectOwner || Boolean(membership);
-    } else if (userRole === "developer") {
-      // Developers can read messages in assigned projects only.
-      canRead = isAssignedDeveloper || membership?.role === "owner" || membership?.role === "editor";
-    }
+    const enrichedMessages = (messages ?? []).map((m: {
+      id: string;
+      project_id: string;
+      sender_id: string;
+      role: "client" | "admin" | "developer";
+      content: string;
+      created_at: string;
+    }) => {
+      const profileName = names.get(m.sender_id);
+      const fallback =
+        m.role === "admin"
+          ? "Admin team"
+          : m.role === "developer"
+            ? "Developer team"
+            : "Client";
+      return {
+        ...m,
+        sender_name: profileName && profileName !== "Guest user" ? profileName : fallback,
+      };
+    });
 
-    if (!canRead) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const { data: messages, error } = await query.order("created_at", { ascending: true });
-
-    if (error) throw error;
-
-    const { data: readRows } = await supabase
+    const { data: readRows } = await dataClient
       .from("message_read_state")
       .select("message_id")
       .eq("project_id", id)
-      .eq("user_id", user.id);
+      .eq("user_id", ctx.user.id);
+
+    const devName = project.assigned_developer_id
+      ? (await loadProfileNames(dataClient, [project.assigned_developer_id])).get(
+          project.assigned_developer_id,
+        ) ?? null
+      : null;
 
     return NextResponse.json({
       success: true,
-      messages,
+      messages: enrichedMessages,
       role: userRole,
-      userId: user.id,
+      userId: ctx.user.id,
+      assignedDeveloperName: devName,
       readMessageIds: (readRows ?? []).map((row: { message_id: string }) => row.message_id),
     });
-  } catch (error) {
-    return dbError("messages/get", error as { message?: string; code?: string });
-  }
-}
+  },
+);
 
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const adminView = new URL(request.url).searchParams.get("admin") === "1";
-    const ctx = adminView ? await requireUser() : await requireCustomer();
-    if (adminView) { requireAdmin(ctx); ctx.profile.role = "admin"; }
-    const supabase = ctx.supabase;
-    const user = ctx.user;
-    const profile = ctx.profile;
+export const POST = route(
+  async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params;
+    uuidParam(id, "project ID");
 
-    const { data: project, error: projError } = await supabase
-      .from("projects")
-      .select("user_id, assigned_developer_id")
-      .eq("id", id)
-      .maybeSingle();
-    if (projError || !project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
+    const { ctx, dataClient, userRole } = await resolveMessageContext(request, id);
+    const validation = await parseJson(request, messageSchema);
 
-    const { data: membership } = await supabase
-      .from("project_members")
-      .select("role")
-      .eq("project_id", id)
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    const userRole = profile.role;
-    const isOwner = project.user_id === user.id;
-    const isAssignedDeveloper = project.assigned_developer_id === user.id;
-    const canSend = adminView
-      ? userRole === "admin"
-      : userRole === "client"
-        ? isOwner || Boolean(membership)
-        : userRole === "developer" && isAssignedDeveloper;
-
-    if (!canSend) {
-      return NextResponse.json({ error: "Forbidden - you cannot send messages to this project" }, { status: 403 });
-    }
-
-    const body = await request.json();
-    const validation = messageSchema.safeParse(body);
-    if (!validation.success) {
-      return NextResponse.json({ error: validation.error.issues[0].message }, { status: 400 });
-    }
-
-    const { data, error } = await supabase
+    const { data, error } = await dataClient
       .from("project_messages")
-      .insert({ project_id: id, sender_id: user.id, role: userRole, content: validation.data.content })
+      .insert({
+        project_id: id,
+        sender_id: ctx.user.id,
+        role: userRole,
+        content: validation.content,
+      })
       .select()
       .single();
-    if (error) throw error;
+    if (error) dbError("messages/post", error);
 
     try {
-      await supabase.rpc("append_audit_event", {
+      await dataClient.rpc("append_audit_event", {
         p_project_id: id,
         p_event_type: "new_message",
         p_title: "New message",
-        p_detail: `Message from ${profile.full_name || "Unknown"}`,
+        p_detail: `Message from ${ctx.profile.full_name || userRole}`,
         p_metadata: { message_id: data.id, sender_role: userRole },
       });
     } catch {
-      // Message delivery must not fail because the optional activity event failed.
+      // Message delivery must not fail if optional activity logging fails.
     }
 
-    return NextResponse.json({ success: true, message: data });
-  } catch (error) {
-    return dbError("messages/post", error as { message?: string; code?: string });
-  }
-}
+    const senderName =
+      ctx.profile.full_name && ctx.profile.full_name !== "Guest user"
+        ? ctx.profile.full_name
+        : userRole === "admin"
+          ? "Admin team"
+          : userRole === "developer"
+            ? "Developer team"
+            : "Client";
+
+    return NextResponse.json({
+      success: true,
+      message: {
+        ...data,
+        sender_name: senderName,
+      },
+    });
+  },
+);

@@ -1,7 +1,17 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireCustomer, dbError, ApiError } from "@/lib/server/api";
-import { requireProjectAccess } from "@/lib/server/project-repo";
 import { z } from "zod";
+import {
+  route,
+  parseJson,
+  requireAdmin,
+  requireCustomer,
+  requireUser,
+  dbError,
+  ApiError,
+  uuidParam,
+} from "@/lib/server/api";
+import { requireProjectAccess } from "@/lib/server/project-repo";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 const markReadSchema = z.object({
   messageIds: z.array(z.string().uuid()).min(1).max(200),
@@ -9,13 +19,35 @@ const markReadSchema = z.object({
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireCustomer();
-  await requireProjectAccess(ctx.supabase, id, ctx.profile);
+  uuidParam(id, "project ID");
+
+  const adminView = new URL(request.url).searchParams.get("admin") === "1";
+  const ctx = adminView ? await requireUser() : await requireCustomer();
+  if (adminView) {
+    requireAdmin(ctx);
+    ctx.profile.role = "admin";
+  }
+
+  const isDeveloper = !adminView && !ctx.isAnonymous && ctx.profile.role === "developer";
+  const dataClient = adminView || isDeveloper ? createSupabaseAdminClient() : ctx.supabase;
+
+  if (isDeveloper) {
+    const { data: project } = await dataClient
+      .from("projects")
+      .select("assigned_developer_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (!project || project.assigned_developer_id !== ctx.user.id) {
+      throw new ApiError(403, "FORBIDDEN", "This project is not assigned to your developer team.");
+    }
+  } else if (!adminView) {
+    await requireProjectAccess(ctx.supabase, id, ctx.profile);
+  }
 
   const body = await parseJson(request, markReadSchema);
   const uniqueIds = Array.from(new Set(body.messageIds));
 
-  const { data: existing, error: lookupError } = await ctx.supabase
+  const { data: existing, error: lookupError } = await dataClient
     .from("project_messages")
     .select("id")
     .eq("project_id", id)
@@ -34,7 +66,7 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
     read_at: now,
   }));
 
-  const { error } = await ctx.supabase
+  const { error } = await dataClient
     .from("message_read_state")
     .upsert(rows, { onConflict: "project_id,user_id,message_id" });
 
