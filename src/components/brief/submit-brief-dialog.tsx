@@ -1,5 +1,6 @@
 "use client";
 
+import { AUDIT_STATUS_META } from "@/lib/status";
 import { useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
@@ -100,7 +101,7 @@ export function SubmitBriefDialog({
         ))}
         {brief.auditStatus !== "pass" ? (
           <p className="rounded-xl border border-amber-400/20 bg-amber-500/[0.06] px-3.5 py-3 text-[11px] leading-5 text-amber-100/80">
-            This brief has audit status “{brief.auditStatus}”. Open items stay attached to the
+            The audit result for this brief is “{AUDIT_STATUS_META[brief.auditStatus].label}”. Open items stay attached to the
             submission for the developer.
           </p>
         ) : null}

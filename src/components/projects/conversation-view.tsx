@@ -102,7 +102,11 @@ function MessageBubble({
         <RoleIcon role={message.role} />
         <span className="text-xs font-semibold text-white">{message.senderName}</span>
         <Badge tone={roleBadgeTone(message.role)}>{roleLabel(message.role)}</Badge>
-        <span className="text-[10px] text-slate-400">
+        <span
+          className="text-[10px] text-slate-400"
+          // The server cannot know the reader's time zone, so the browser sets this text.
+          suppressHydrationWarning
+        >
           {new Date(message.createdAt).toLocaleString([], {
             month: "short",
             day: "numeric",
@@ -146,7 +150,9 @@ export function ConversationView({
   adminMode = false,
   externalAccess = false,
 }: ConversationViewProps) {
-  const { project, ready, error, reload } = useProject(projectId);
+  const { project, ready, error, reload } = useProject(
+    demoMessages || adminMode || externalAccess ? null : projectId,
+  );
   const canLoadConversation = adminMode || externalAccess || Boolean(project);
   const resolvedTitle = projectTitle ?? project?.title;
   const [resolvedDevName, setResolvedDevName] = useState<string | null>(
@@ -328,9 +334,10 @@ export function ConversationView({
   useEffect(() => {
     let active = true;
     if (!canLoadConversation || (demoMessages && demoMessages.length > 0)) {
-      setInitialLoading(false);
+      const first = window.setTimeout(() => setInitialLoading(false), 0);
       return () => {
         active = false;
+        window.clearTimeout(first);
       };
     }
 

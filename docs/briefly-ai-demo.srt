@@ -1,0 +1,203 @@
+1
+00:00:00,700 --> 00:00:03,100
+It usually starts with one message.
+
+2
+00:00:03,100 --> 00:00:05,110
+Build a modern website for my bakery,
+
+3
+00:00:05,110 --> 00:00:06,060
+quickly.
+
+4
+00:00:06,560 --> 00:00:07,350
+It sounds clear.
+
+5
+00:00:07,350 --> 00:00:09,300
+But which pages? By what date?
+
+6
+00:00:09,300 --> 00:00:10,890
+And what's the budget?
+
+7
+00:00:11,390 --> 00:00:13,940
+So the freelancer guesses, the client assumes,
+
+8
+00:00:13,940 --> 00:00:15,990
+and the argument comes later.
+
+9
+00:00:17,070 --> 00:00:18,170
+This is Briefly AI.
+
+10
+00:00:18,170 --> 00:00:20,980
+It turns a rough request into a project
+
+11
+00:00:20,980 --> 00:00:23,510
+brief that both sides can agree on.
+
+12
+00:00:24,490 --> 00:00:25,640
+Maya runs the bakery.
+
+13
+00:00:25,640 --> 00:00:27,520
+There's no account to create.
+
+14
+00:00:27,520 --> 00:00:30,700
+She just describes the job in her own words.
+
+15
+00:00:31,200 --> 00:00:33,410
+Briefly pulls out every requirement,
+
+16
+00:00:33,410 --> 00:00:35,730
+and shows the exact words it came from.
+
+17
+00:00:36,230 --> 00:00:39,130
+Anything she didn't mention is listed as a gap.
+
+18
+00:00:39,130 --> 00:00:40,790
+It's never quietly guessed.
+
+19
+00:00:41,290 --> 00:00:43,010
+Then come the questions.
+
+20
+00:00:43,010 --> 00:00:43,880
+Short, specific,
+
+21
+00:00:43,880 --> 00:00:46,020
+and each one says why it matters.
+
+22
+00:00:46,520 --> 00:00:48,520
+Maya reviews every requirement herself.
+
+23
+00:00:48,520 --> 00:00:50,680
+She can edit it, approve it,
+
+24
+00:00:50,680 --> 00:00:51,640
+or reject it.
+
+25
+00:00:51,640 --> 00:00:54,490
+The AI never approves anything for her.
+
+26
+00:00:54,990 --> 00:00:56,440
+Now she generates the brief.
+
+27
+00:00:56,440 --> 00:00:57,500
+It's audited,
+
+28
+00:00:57,500 --> 00:01:00,600
+and whatever is still open stays in plain sight.
+
+29
+00:01:01,100 --> 00:01:02,600
+She downloads it as a PDF,
+
+30
+00:01:02,600 --> 00:01:04,750
+and submits it for review.
+
+31
+00:01:05,830 --> 00:01:07,040
+On the other side,
+
+32
+00:01:07,040 --> 00:01:09,280
+the admin opens the review portal,
+
+33
+00:01:09,280 --> 00:01:10,450
+with every client,
+
+34
+00:01:10,450 --> 00:01:12,680
+project and submission in one place.
+
+35
+00:01:13,180 --> 00:01:14,920
+The admin picks a developer team,
+
+36
+00:01:14,920 --> 00:01:16,510
+accepts the submission,
+
+37
+00:01:16,510 --> 00:01:19,200
+and moves the project into development.
+
+38
+00:01:19,700 --> 00:01:21,650
+The team has its own internal chat.
+
+39
+00:01:21,650 --> 00:01:25,050
+Messages to Maya go straight to her project.
+
+40
+00:01:25,550 --> 00:01:28,230
+And every step is kept in the activity log.
+
+41
+00:01:29,210 --> 00:01:30,110
+For the final round,
+
+42
+00:01:30,110 --> 00:01:32,110
+we built three improvements.
+
+43
+00:01:32,610 --> 00:01:34,080
+Live analysis with Gemini,
+
+44
+00:01:34,080 --> 00:01:35,910
+running on the server.
+
+45
+00:01:36,410 --> 00:01:37,200
+Saved projects,
+
+46
+00:01:37,200 --> 00:01:41,170
+with database rules that keep each client's workspace separate.
+
+47
+00:01:41,670 --> 00:01:43,540
+And a PDF brief that carries
+
+48
+00:01:43,540 --> 00:01:45,830
+its audit result and its sources.
+
+49
+00:01:46,810 --> 00:01:47,170
+Briefly.
+
+50
+00:01:47,170 --> 00:01:48,330
+Clear before you build.
+
+51
+00:01:48,330 --> 00:01:50,110
+Thank you for watching.

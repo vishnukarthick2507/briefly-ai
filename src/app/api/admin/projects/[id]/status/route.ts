@@ -23,7 +23,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
     projectId: id,
     eventType: "status_changed",
     title: "Status updated",
-    detail: `Status set to ${body.status}.`,
+    detail: `Status set to ${body.status.replace(/_/g, " ")}.`,
   });
 
   await createInAppNotification({

@@ -46,6 +46,7 @@ import {
   REQUIREMENT_STATUS_META,
   SOURCE_TYPE_LABELS,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, percent } from "@/lib/utils";
 import type {
   Question,
@@ -230,7 +231,7 @@ function ReviewItem({
               return (
                 <Link
                   key={question.id}
-                  href={`/projects/${projectId}/questions#question-${question.id}`}
+                  href={`${projectPath(projectId)}/questions#question-${question.id}`}
                   className="group flex items-start justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 transition hover:border-violet-400/25 hover:bg-white/[0.04]"
                 >
                   <span className="text-xs leading-5 text-slate-300">{question.question}</span>
@@ -506,7 +507,7 @@ export function ReviewView() {
           description="This project has no extracted requirements yet. Return to the overview to see what the analysis produced."
           action={
             <Link
-              href={`/projects/${project.id}`}
+              href={projectPath(project.id)}
               className="text-sm font-semibold text-violet-300 hover:text-violet-200"
             >
               Back to overview
@@ -713,7 +714,7 @@ export function ReviewView() {
           approved scope.
         </p>
         <Link
-          href={`/projects/${project.id}/brief`}
+          href={`${projectPath(project.id)}/brief`}
           className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-violet-300 transition hover:text-violet-200"
         >
           Go to project brief

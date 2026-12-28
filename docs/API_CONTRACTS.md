@@ -35,6 +35,9 @@ Suggested brief content keys: executiveSummary, objectives, targetUsers, functio
 ## GET /api/projects/:id/brief/pdf
 Returns application/pdf bytes for the latest saved brief. Return a standard JSON error envelope if no brief exists or PDF generation fails.
 
+## Admin and developer routes
+`/api/admin/*` serves the open review portal. Email addresses and phone numbers are masked for visitors, and `PATCH /api/admin/users/:id/role` is refused. `POST /api/developer/session` with `{ "team": "team1" }` opens a team session, and `DELETE` ends it.
+
 ## HTTP status guidance
 200 read/action; 201 created; 400 invalid request; 404 unknown project/question; 409 conflict requiring user choice; 429 rate limit; 503 temporary provider failure; 500 unexpected error.
 

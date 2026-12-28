@@ -1,4 +1,3 @@
-import { titleFromEmail } from "@/lib/utils";
 import { isDemoMode } from "@/lib/config";
 import type { UserRole } from "@/types";
 
@@ -31,11 +30,10 @@ export class AuthError extends Error {
 }
 
 /**
- * Admin-only authentication. Customers do not sign up or sign in; their
- * invisible guest session is created and refreshed on the server.
+ * Nobody signs up or signs in. The server creates and refreshes an invisible
+ * guest session, and this service only ends it.
  */
 export interface AuthService {
-  signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
   signOut(): Promise<void>;
 }
 
@@ -67,15 +65,6 @@ function readStoredUser(): AuthUser | null {
     return isAuthUser(parsed) ? parsed : null;
   } catch {
     return null;
-  }
-}
-
-function writeStoredUser(user: AuthUser): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
-  } catch {
-    // ignore
   }
 }
 
@@ -118,18 +107,6 @@ function wait(ms: number): Promise<void> {
 }
 
 const demoAuthService: AuthService = {
-  async signInWithPassword(input) {
-    await wait(300);
-    const email = input.email.trim().toLowerCase();
-    const existing = readStoredUser();
-    const user: AuthUser =
-      existing && existing.email === email
-        ? existing
-        : { id: `demo-${email}`, name: titleFromEmail(email), email, role: "client" };
-    writeStoredUser(user);
-    publishUser(user);
-    return user;
-  },
   async signOut() {
     await wait(120);
     clearStoredUser();
@@ -202,14 +179,6 @@ if (!isDemoMode && typeof window !== "undefined") {
 }
 
 const serverAuthService: AuthService = {
-  async signInWithPassword(input) {
-    const data = await authFetch<{ user: AuthUser }>("/api/auth/login", {
-      method: "POST",
-      json: { email: input.email.trim(), password: input.password },
-    });
-    publishUser(data.user);
-    return data.user;
-  },
   async signOut() {
     try {
       await authFetch<{ signedOut: boolean }>("/api/auth/logout", { method: "POST", json: {} });

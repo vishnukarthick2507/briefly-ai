@@ -79,10 +79,11 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
     params.then(async (p) => {
       setId(p.id);
       try {
-        let [projectJson, usersJson] = await Promise.all([
+        const [projectJson, initialUsersJson] = await Promise.all([
           fetch(`/api/admin/projects/${p.id}`, { cache: "no-store" }).then((r) => r.json()),
           fetch("/api/admin/users?role=developer", { cache: "no-store" }).then((r) => r.json()),
         ]);
+        let usersJson = initialUsersJson;
         // Auto-provision Team 1 through Team 10 idempotently if any demo teams are missing.
         const existingEmails = new Set(
           ((usersJson.data ?? []) as DeveloperOption[]).map((d) => d.email.toLowerCase()),
@@ -319,7 +320,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
         <div className="flex flex-wrap gap-4 text-sm">
           <Link href="/admin/projects" className="text-slate-400 hover:text-white">All projects</Link>
           <Link href="/admin/developers" className="text-slate-400 hover:text-white">Teams</Link>
-          <Link href="/developer/login" className="text-emerald-300 hover:text-emerald-200">
+          <Link href="/developer/teams" className="text-emerald-300 hover:text-emerald-200">
             Developer Portal ↗
           </Link>
         </div>
@@ -764,7 +765,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
                       <span className="font-medium text-white">{e.title}</span>
                       <span className="text-[10px] text-slate-500">{new Date(e.createdAt).toLocaleString()}</span>
                     </div>
-                    {e.detail ? <p className="mt-0.5 text-slate-400">{e.detail}</p> : null}
+                    {e.detail ? <p className="mt-0.5 text-slate-400">{e.detail.replace(/_/g, " ").replace(" → ", " to ")}</p> : null}
                   </li>
                 ))}
               </ul>

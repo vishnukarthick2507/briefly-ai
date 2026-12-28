@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { GAP_KIND_META, SEVERITY_META } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn } from "@/lib/utils";
 import type { GapItem, GapKind, Requirement } from "@/types";
 import type { LucideIcon } from "lucide-react";
@@ -113,7 +114,7 @@ export function RiskCard({
 
         {open && hasOpenQuestion ? (
           <Link
-            href={`/projects/${projectId}/questions`}
+            href={`${projectPath(projectId)}/questions`}
             className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 -mr-2 text-xs font-medium text-violet-300/90 transition hover:bg-violet-500/10 hover:text-violet-200"
           >
             Answer related question
@@ -165,7 +166,7 @@ export function RiskCard({
               linkedRequirements.map((requirement) => (
                 <Link
                   key={requirement.id}
-                  href={`/projects/${projectId}/requirements`}
+                  href={`${projectPath(projectId)}/requirements`}
                   className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-violet-400/30 hover:text-violet-200"
                 >
                   <span className="font-mono text-violet-300/80">{requirement.code}</span> ·{" "}

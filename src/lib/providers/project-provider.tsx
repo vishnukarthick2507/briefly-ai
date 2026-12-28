@@ -15,10 +15,13 @@ import type {
   ReviewDecision,
   SubmitProjectInput,
 } from "@/types";
+import { publishProject } from "@/lib/project-updates";
 import { projectService } from "@/lib/services";
 
 interface ProjectContextValue {
   projects: Project[];
+  /** Set only inside /demo, where every page shows this project. */
+  sampleProject?: Project;
   ready: boolean;
   loadError: string | null;
   reload: () => Promise<void>;
@@ -70,7 +73,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const data = await projectService.listProjects();
       setProjects(data);
     } catch (error) {
-      setLoadError(errorMessage(error, "The demo workspace could not be loaded."));
+      setLoadError(errorMessage(error, "Your projects could not be loaded."));
     } finally {
       setReady(true);
     }
@@ -87,7 +90,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setLoadError(errorMessage(error, "The demo workspace could not be loaded."));
+        setLoadError(errorMessage(error, "Your projects could not be loaded."));
         setReady(true);
       });
     return () => {
@@ -96,6 +99,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function replaceProject(updated: Project) {
+    publishProject(updated);
     setProjects((current) =>
       sortByUpdated([updated, ...current.filter((item) => item.id !== updated.id)]),
     );

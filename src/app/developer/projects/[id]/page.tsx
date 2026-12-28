@@ -55,7 +55,7 @@ export default function DeveloperProjectDetailPage({
     try {
       const res = await fetch(`/api/developer/projects/${id}`, { cache: "no-store" });
       if (res.status === 401) {
-        router.push("/developer/login");
+        router.push("/developer/teams");
         return;
       }
       if (res.status === 403) {
@@ -183,8 +183,8 @@ export default function DeveloperProjectDetailPage({
               variant="secondary"
               size="sm"
               onClick={async () => {
-                await fetch("/api/developer/login", { method: "DELETE" });
-                router.push("/developer/login");
+                await fetch("/api/developer/session", { method: "DELETE" });
+                router.push("/developer/teams");
               }}
               leftIcon={<LogOut className="size-3.5" aria-hidden />}
             >
@@ -516,7 +516,7 @@ export default function DeveloperProjectDetailPage({
                   {detail.audit.map((event) => (
                     <li key={event.id} className="rounded-xl bg-white/[0.03] p-2.5 text-xs">
                       <p className="font-medium text-slate-200">{event.title}</p>
-                      {event.detail ? <p className="mt-0.5 text-slate-400">{event.detail}</p> : null}
+                      {event.detail ? <p className="mt-0.5 text-slate-400">{event.detail.replace(/_/g, " ").replace(" → ", " to ")}</p> : null}
                       <p className="mt-1 text-[10px] text-slate-500">
                         {new Date(event.createdAt).toLocaleString()}
                       </p>

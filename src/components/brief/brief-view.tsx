@@ -13,6 +13,7 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
+import { projectPath, SAMPLE_PROJECT_ID } from "@/lib/project-links";
 import { BriefDocument } from "@/components/brief/brief-document";
 import { SubmitBriefDialog } from "@/components/brief/submit-brief-dialog";
 import { ProjectMissing } from "@/components/projects/project-missing";
@@ -86,7 +87,7 @@ export function BriefView() {
 
   const projectId = project.id;
   const latest = project.briefs[0];
-  const base = `/projects/${project.id}`;
+  const base = projectPath(project.id);
   const active = project.requirements.filter(
     (requirement) => requirement.approvalStatus !== "rejected",
   );
@@ -127,10 +128,10 @@ export function BriefView() {
   }
 
   async function handleDownload() {
-    if (isDemoMode) {
+    if (isDemoMode || project?.id === SAMPLE_PROJECT_ID) {
       toast({
-        title: "PDF export needs the connected workspace",
-        description: "Sign in with the connected account to download the server-generated PDF.",
+        title: "The sample project has no PDF",
+        description: "Start your own project to create a brief and download it as a PDF.",
         variant: "info",
       });
       return;

@@ -6,19 +6,20 @@ import { ProjectContext } from "@/lib/providers/project-provider";
 import { DEMO_PROJECT } from "@/lib/demo/demo-project";
 import { useToast } from "@/components/ui/toast";
 
-const DEMO_MESSAGE = "This is a read-only public demo. Sign in with the demo customer or admin credentials to make changes.";
+const DEMO_MESSAGE = "The sample project cannot be changed. Start your own project to try this. No account is needed.";
 
 export function DemoProjectProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [projects] = useState<Project[]>([DEMO_PROJECT]);
 
   function block(): never {
-    toast({ title: "Read-only demo", description: DEMO_MESSAGE, variant: "info" });
+    toast({ title: "Read-only sample", description: DEMO_MESSAGE, variant: "info" });
     throw new Error(DEMO_MESSAGE);
   }
 
   const value = {
     projects,
+    sampleProject: DEMO_PROJECT,
     ready: true,
     loadError: null,
     reload: async () => {},

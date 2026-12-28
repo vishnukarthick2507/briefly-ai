@@ -143,11 +143,11 @@ export default function AdminDevelopersPage() {
           <Link href="/admin/projects" className="text-violet-300 hover:underline">
             Projects
           </Link>
-          <Link href="/admin/users" className="text-violet-300 hover:underline">
-            Users
+          <Link href="/admin/registered-users" className="text-violet-300 hover:underline">
+            Registered users
           </Link>
           <Link
-            href="/developer/login"
+            href="/developer/teams"
             className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
           >
             Open Developer Portal ↗

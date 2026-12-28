@@ -270,7 +270,9 @@ export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {
             <span className="text-[11px] text-slate-400">
               {project.assignedDeveloperName
                 ? `Assigned team: ${project.assignedDeveloperName}`
-                : "No developer team assigned yet"}
+                : project.assignedDeveloperId
+                  ? "Developer team assigned"
+                  : "No developer team assigned yet"}
             </span>
           </div>
 
@@ -335,7 +337,7 @@ export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="Project workspace"
-          className="-mx-1 mt-7 flex gap-0.5 overflow-x-auto border-b border-white/[0.07] px-1"
+          className="mt-7 flex gap-0.5 overflow-x-auto border-b border-white/[0.07] px-1"
         >
           {TABS.map((tab) => {
             const href = tab.segment ? `${base}/${tab.segment}` : base;

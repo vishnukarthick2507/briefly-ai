@@ -9,7 +9,6 @@ import {
   Folder,
   Clipboard,
   MessageCircle,
-  Settings,
   Code2,
 } from "lucide-react";
 
@@ -25,9 +24,8 @@ const ADMIN_NAV_ITEMS = [
   { label: "Submissions", href: "/admin/submissions", icon: Folder },
   { label: "Projects", href: "/admin/projects", icon: Folder },
   { label: "Developers", href: "/admin/developers", icon: Clipboard },
-  { label: "Developer Portal", href: "/developer/login", icon: Code2 },
+  { label: "Developer Portal", href: "/developer/teams", icon: Code2 },
   { label: "Notifications", href: "/admin/notifications", icon: MessageCircle },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export function AdminSidebar() {

@@ -78,14 +78,15 @@ export default function DeveloperDashboardPage() {
   }
 
   useEffect(() => {
-    void loadDashboard();
+    const first = window.setTimeout(() => void loadDashboard(), 0);
+    return () => window.clearTimeout(first);
   }, []);
 
   async function handleSignOut() {
     setSwitching(true);
     try {
-      await fetch("/api/developer/login", { method: "DELETE" });
-      router.push("/developer/login");
+      await fetch("/api/developer/session", { method: "DELETE" });
+      router.push("/developer/teams");
       router.refresh();
     } finally {
       setSwitching(false);
@@ -110,16 +111,15 @@ export default function DeveloperDashboardPage() {
           <div className="mx-auto flex size-12 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-500/10">
             <ShieldAlert className="size-6 text-amber-300" aria-hidden />
           </div>
-          <h1 className="text-xl font-semibold text-white">Developer sign-in required</h1>
+          <h1 className="text-xl font-semibold text-white">Choose a developer team</h1>
           <p className="text-sm text-slate-400">
-            Choose Team 1 or Team 2 (or sign in with your developer account) to view your assigned
-            projects.
+            Pick a team to see the projects assigned to it. No password is needed.
           </p>
           <Link
-            href="/developer/login"
+            href="/developer/teams"
             className="inline-flex w-full items-center justify-center rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-500"
           >
-            Go to Developer Sign-In
+            See the teams
           </Link>
         </Card>
       </div>

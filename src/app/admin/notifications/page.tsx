@@ -78,8 +78,8 @@ export default function AdminNotificationsPage() {
           <Link href="/admin" className="text-violet-300 hover:underline">
             Review queue
           </Link>
-          <Link href="/admin/users" className="text-violet-300 hover:underline">
-            Users and roles
+          <Link href="/admin/registered-users" className="text-violet-300 hover:underline">
+            Registered users
           </Link>
         </div>
       </div>

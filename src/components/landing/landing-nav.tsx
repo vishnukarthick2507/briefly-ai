@@ -7,6 +7,7 @@ import { Logo } from "@/components/navigation/logo";
 import { buttonStyles } from "@/components/ui/button";
 
 const LINKS = [
+  { label: "About", href: "#about" },
   { label: "How it works", href: "#workflow" },
   { label: "Capabilities", href: "#capabilities" },
   { label: "Why Briefly", href: "#benefits" },

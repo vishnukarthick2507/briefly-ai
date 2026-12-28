@@ -35,7 +35,7 @@ export default function GlobalError({
             This screen could not be rendered.
           </h1>
           <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-400">
-            Your local demo data has not been changed by this error. Try the screen again, or
+            Your saved projects have not been changed by this error. Try the screen again, or
             return to the dashboard if the problem continues.
           </p>
           <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">

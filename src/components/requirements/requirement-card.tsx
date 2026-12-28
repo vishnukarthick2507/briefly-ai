@@ -22,6 +22,7 @@ import {
   REQUIREMENT_STATUS_META,
   SOURCE_TYPE_LABELS,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, formatDate } from "@/lib/utils";
 import type { Question, Requirement } from "@/types";
 
@@ -78,7 +79,7 @@ export function RequirementCard({
           {expanded ? "Hide evidence & links" : "Evidence & links"}
         </button>
         <Link
-          href={`/projects/${projectId}/review`}
+          href={`${projectPath(projectId)}/review`}
           className={buttonStyles("ghost", "sm", "-mr-2 text-slate-300")}
         >
           Open in review
@@ -121,7 +122,7 @@ export function RequirementCard({
                   return (
                     <Link
                       key={question.id}
-                      href={`/projects/${projectId}/questions`}
+                      href={`${projectPath(projectId)}/questions`}
                       className="group block rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 transition hover:border-violet-400/25 hover:bg-white/[0.04]"
                     >
                       <div className="flex items-start justify-between gap-2">

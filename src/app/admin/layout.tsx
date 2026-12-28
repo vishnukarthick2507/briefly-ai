@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AdminSidebar } from "@/components/layout/admin-sidebar";
 import { AdminMobileNav } from "@/components/layout/admin-mobile-nav";
-import { AdminProfileDropdown } from "@/components/layout/admin-profile-dropdown";
+import { AdminHeaderLink } from "@/components/layout/admin-header-link";
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -17,7 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <AdminMobileNav />
           </Suspense>
         </div>
-        <div className="flex items-center justify-end mb-6 relative"><AdminProfileDropdown /></div>
+        <div className="flex items-center justify-end mb-6 relative"><AdminHeaderLink /></div>
         {children}
       </div>
     </div>

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { route, requireUser, requireAdmin, dbError } from "@/lib/server/api";
+import { route, requireUser, requireAdmin, dbError, shouldMaskContacts } from "@/lib/server/api";
 
 export const GET = route(async (request: Request) => {
   const ctx = await requireUser();
   await requireAdmin(ctx);
 
   const url = new URL(request.url);
-  const search = url.searchParams.get("search")?.trim().toLowerCase() ?? "";
+  const search = (url.searchParams.get("search") ?? "").replace(/[%,()*\\"]/g, " ").trim().toLowerCase();
   const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
   const pageSize = Math.min(50, Math.max(10, Number(url.searchParams.get("pageSize") ?? "20")));
 
@@ -18,7 +18,10 @@ export const GET = route(async (request: Request) => {
     .order("created_at", { ascending: false });
 
   if (search) {
-    query = query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
+    // Searching by email would let a visitor confirm an address that is hidden from them.
+    query = shouldMaskContacts()
+      ? query.ilike("full_name", `%${search}%`)
+      : query.or(`full_name.ilike.%${search}%,email.ilike.%${search}%`);
   }
 
   const from = (page - 1) * pageSize;

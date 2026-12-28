@@ -3,51 +3,36 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   assertLocalSupabaseUrl,
   createServiceClient,
-  createTestUser,
   deleteTestUsers,
   getLocalSupabaseConfig,
   loadLocalEnv,
 } from "../helpers/local";
 
 /**
- * Anonymous customer journey and admin authentication (local stack only).
+ * Guest client journey (local stack only).
  *
  * Covers: homepage entry without login, anonymous project creation, refresh
- * persistence, ownership isolation across browsers, admin authentication,
- * admin dashboard visibility of guest projects, and admin API protection.
+ * persistence, ownership isolation across browsers, and the sample project.
  */
 
 loadLocalEnv();
 const config = getLocalSupabaseConfig();
 assertLocalSupabaseUrl(config.url);
 
-const PASSWORD = "LocalTest123!";
 const SUFFIX = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const TITLE_PREFIX = `Guest QA ${SUFFIX}`;
 const PROJECT_TITLE = `${TITLE_PREFIX} ordering`;
-const ADMIN = {
-  name: "QA Guest Admin",
-  email: `qa-guest-admin-${SUFFIX}@example.test`,
-  password: PASSWORD,
-};
 
 let service: SupabaseClient;
-let adminId = "";
 let projectId = "";
 
-test.beforeAll(async () => {
+test.beforeAll(() => {
   service = createServiceClient(config);
-  adminId = await createTestUser(service, ADMIN);
-  const promoted = await service.from("profiles").update({ role: "admin" }).eq("id", adminId);
-  if (promoted.error) {
-    throw new Error(`Could not promote local test admin: ${promoted.error.message}`);
-  }
 });
 
 test.afterAll(async () => {
   if (!service) return;
   const userIds = new Set<string>();
-  if (adminId) userIds.add(adminId);
   const { data: projects } = await service
     .from("projects")
     .select("id, user_id")
@@ -75,7 +60,7 @@ test("guest creates a project without login, keeps it after refresh and other gu
   const pageErrors = collectPageErrors(page);
 
   await page.goto("/");
-  await expect(page.getByRole("link", { name: /Try Demo Without Login/i }).first()).toHaveAttribute(
+  await expect(page.getByRole("link", { name: /Open the sample project/i }).first()).toHaveAttribute(
     "href",
     "/demo",
   );
@@ -134,79 +119,6 @@ test("guest creates a project without login, keeps it after refresh and other gu
   await context.close();
 });
 
-test("admin authentication is preserved and admin APIs reject guests", async ({ browser }) => {
-  const guestContext = await browser.newContext();
-  const guestPage = await guestContext.newPage();
-  await guestPage.goto("/admin");
-  await guestPage.waitForURL(/\/admin\/login/, { timeout: 60_000 });
-
-  const guestApi = await guestContext.request.get("/api/admin/projects");
-  expect([401, 403]).toContain(guestApi.status());
-
-  // Make an independent guest project so this test does not depend on the first test.
-  await guestPage.goto("/dashboard");
-  const adminProjectTitle = `${TITLE_PREFIX} admin view`;
-  const createResponse = await guestContext.request.post("/api/projects", {
-    data: {
-      title: adminProjectTitle,
-      description: "A guest project checked by the admin.",
-      industry: "Hospitality & Food",
-      initialIdea: "I want a simple ordering site where local customers can place food orders.",
-    },
-  });
-  expect(createResponse.status()).toBe(201);
-  const createJson = (await createResponse.json()) as { data?: { id?: string } };
-  const createdId = createJson.data?.id ?? "";
-  expect(createdId).toMatch(/^[0-9a-f-]{36}$/);
-  const guestAdminDetail = await guestContext.request.get(`/api/admin/projects/${createdId}`);
-  expect([401, 403]).toContain(guestAdminDetail.status());
-  await guestContext.close();
-
-  const adminContext = await browser.newContext();
-  const adminPage = await adminContext.newPage();
-  await adminPage.goto("/admin/login");
-  await adminPage.locator("#auth-email").fill(ADMIN.email);
-  await adminPage.locator("#auth-password").fill(ADMIN.password);
-  await adminPage.getByRole("button", { name: /Sign in to Admin/i }).click();
-  await adminPage.waitForURL(/\/admin$/, { timeout: 60_000 });
-
-  await adminPage.goto("/admin/projects");
-  await expect(adminPage.getByText(adminProjectTitle).first()).toBeVisible({ timeout: 60_000 });
-  await expect(adminPage.getByText("Guest user").first()).toBeVisible();
-
-  const adminApi = await adminContext.request.get("/api/admin/projects");
-  expect(adminApi.status()).toBe(200);
-
-  // Existing admin pages and read APIs still work after guest access changes.
-  for (const path of [
-    "/admin",
-    "/admin/users",
-    "/admin/clients",
-    "/admin/projects",
-    "/admin/notifications",
-    "/admin/settings",
-    "/admin/submissions",
-    "/admin/developers",
-    "/admin/registered-users",
-    "/admin/projects/" + createdId,
-  ]) {
-    const response = await adminPage.goto(path);
-    expect(response?.status(), `GET ${path}`).toBe(200);
-  }
-  for (const path of [
-    "/api/admin/projects",
-    `/api/admin/projects/${createdId}`,
-    "/api/admin/users",
-    "/api/admin/clients",
-    "/api/admin/notifications",
-    "/api/admin/registered-users",
-  ]) {
-    const response = await adminContext.request.get(path);
-    expect(response.status(), `GET ${path}`).toBe(200);
-  }
-  await adminContext.close();
-});
-
 test("public read-only demo still works without login", async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();
@@ -220,6 +132,14 @@ test("public read-only demo still works without login", async ({ browser }) => {
   await page.getByRole("link", { name: /^Requirements/ }).first().click();
   await page.waitForURL(/\/demo\/requirements$/);
   await expect(page.getByText(/REQ-001/).first()).toBeVisible({ timeout: 60_000 });
+
+  // Every tab shows the sample project and links only to its own section.
+  for (const tab of ["", "/requirements", "/questions", "/risks", "/review", "/brief", "/activity", "/conversation"]) {
+    await page.goto(`/demo${tab}`);
+    await expect(page.getByRole("heading", { name: /Food Ordering Platform/i }).first()).toBeVisible();
+    await expect(page.locator("main, body").getByText("Project not found")).toHaveCount(0);
+    await expect(page.locator('a[href^="/projects/demo"]')).toHaveCount(0);
+  }
 
   // No customer login or signup is shown or required in the demo.
   await expect(page.getByRole("link", { name: /^Sign in$/i })).toHaveCount(0);

@@ -141,7 +141,7 @@ export default function AdminDashboardPage() {
             All projects
           </Link>
           <Link
-            href="/developer/login"
+            href="/developer/teams"
             className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
           >
             Developer Portal (Teams 1–10) ↗

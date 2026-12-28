@@ -1,7 +1,10 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { AiError, agentStageLabel } from "@/lib/ai/ai-client";
+import { isDemoDeveloperEmail } from "@/lib/developer-teams";
+import { maskContactDetails } from "@/lib/server/privacy";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types";
 
@@ -120,17 +123,39 @@ export function errorResponse(error: unknown): NextResponse {
   return jsonError(500, "INTERNAL_ERROR", "Something went wrong. Please try again.");
 }
 
-/** Wraps a Route Handler so every error becomes the standard JSON envelope. */
+/** Per-request flag set by requireAdmin when the caller is not a real administrator. */
+const requestPrivacy = new AsyncLocalStorage<{ maskContacts: boolean }>();
+
+/** True when this response must not contain email addresses or phone numbers. */
+export function shouldMaskContacts(): boolean {
+  return requestPrivacy.getStore()?.maskContacts ?? false;
+}
+
+async function withoutContactDetails(response: NextResponse): Promise<NextResponse> {
+  if (!shouldMaskContacts() || !response.headers.get("content-type")?.includes("application/json")) {
+    return response;
+  }
+  return NextResponse.json(maskContactDetails(await response.json()), {
+    status: response.status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Wraps a Route Handler so every error becomes the standard JSON envelope, and
+ * so public admin responses leave the server without contact details.
+ */
 export function route<Args extends unknown[]>(
   handler: (...args: Args) => Promise<NextResponse>,
 ): (...args: Args) => Promise<NextResponse> {
-  return async (...args: Args) => {
-    try {
-      return await handler(...args);
-    } catch (error) {
-      return errorResponse(error);
-    }
-  };
+  return (...args: Args) =>
+    requestPrivacy.run({ maskContacts: false }, async () => {
+      try {
+        return await withoutContactDetails(await handler(...args));
+      } catch (error) {
+        return errorResponse(error);
+      }
+    });
 }
 
 export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
@@ -213,6 +238,10 @@ async function loadAuthContext(supabase: SupabaseClient, user: User): Promise<Au
         role: "client",
       };
 
+  // Anyone can open a built-in team with one click, so treat those sessions as public.
+  const store = requestPrivacy.getStore();
+  if (store && isDemoDeveloperEmail(user.email)) store.maskContacts = true;
+
   return { supabase, user, profile, isAnonymous };
 }
 
@@ -279,9 +308,14 @@ export function requireDeveloper(ctx: AuthContext): void {
  * server-only Supabase service client after this explicit guard is called.
  * The service-role secret is never sent to the browser.
  *
- * WARNING: this intentionally makes every admin API callable by anyone.
+ * WARNING: this intentionally makes admin APIs callable by anyone, because the
+ * hackathon asks for a site without logins. Contact details are therefore
+ * masked for everyone except a signed-in administrator, and account changes
+ * use requireSignedInAdmin instead.
  */
 export function requireAdmin(ctx: AuthContext): void {
+  const store = requestPrivacy.getStore();
+  if (store && ctx.profile.role !== "admin") store.maskContacts = true;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceRoleKey) {
@@ -294,6 +328,14 @@ export function requireAdmin(ctx: AuthContext): void {
   ctx.supabase = createClient(url, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+}
+
+/** For changes that must never be public, such as granting roles. */
+export function requireSignedInAdmin(ctx: AuthContext): void {
+  if (ctx.isAnonymous || ctx.profile.role !== "admin") {
+    throw new ApiError(403, "FORBIDDEN", "Roles are locked in the public admin view. Sign in as an administrator to change them.");
+  }
+  requireAdmin(ctx);
 }
 
 /** Map a database failure to an ApiError without leaking database internals. */

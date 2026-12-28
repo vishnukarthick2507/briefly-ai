@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/server/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   ActivityEvent,
   AdminProjectDetail,
@@ -433,7 +434,10 @@ function auditToActivity(event: AuditEvent): ActivityEvent {
     projectId: event.projectId ?? "",
     type: event.eventType,
     title: event.title,
-    detail: event.detail,
+    detail:
+      event.eventType === "status_changed"
+        ? event.detail.replace(/_/g, " ").replace(" → ", " to ")
+        : event.detail,
     createdAt: event.createdAt,
     actorName: event.actorName ?? null,
   };
@@ -607,7 +611,22 @@ export async function loadProject(
   profileNames?: Map<string, string>,
 ): Promise<Project | null> {
   const projects = await loadProjectsByIds(supabase, [projectId], profileNames);
-  return projects[0] ?? null;
+  const project = projects[0] ?? null;
+  if (project?.assignedDeveloperId && !project.assignedDeveloperName) {
+    // The caller could read the project, so they may know who builds it. Other
+    // profiles stay private to them, so only the name is read on their behalf.
+    try {
+      const { data } = await createSupabaseAdminClient()
+        .from("profiles")
+        .select("full_name")
+        .eq("id", project.assignedDeveloperId)
+        .maybeSingle();
+      project.assignedDeveloperName = data?.full_name || null;
+    } catch {
+      // Without a service key the page simply leaves the name out.
+    }
+  }
+  return project;
 }
 
 export async function loadProfileNames(

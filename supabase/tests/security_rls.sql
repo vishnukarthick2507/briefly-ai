@@ -36,6 +36,10 @@ update public.projects set status = 'analyzing' where id = 'aaaaaaaa-aaaa-aaaa-a
 update public.projects set status = 'awaiting_client_review' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 update public.projects set status = 'ready_for_submission' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 update public.projects set status = 'submitted_for_review' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+-- Developers only reach projects they are assigned to, and clients can only
+-- answer a request while the project is waiting for clarification.
+update public.projects set assigned_developer_id = '33333333-3333-3333-3333-333333333333' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+update public.projects set status = 'developer_clarification_required' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
 insert into public.developer_clarification_requests (id, project_id, requested_by, subject, message, status)
 values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '33333333-3333-3333-3333-333333333333', 'Need info', 'Please clarify', 'open')
@@ -133,7 +137,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', true);
 
 select throws_ok(
-  $$update public.projects set assigned_developer_id = '33333333-3333-3333-3333-333333333333' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  $$update public.projects set assigned_developer_id = null where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   '42501',
   null,
   'Developer cannot change project assignment'

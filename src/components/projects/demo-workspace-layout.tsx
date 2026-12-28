@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -13,7 +13,6 @@ import {
   MessageCircleQuestion,
   ShieldAlert,
 } from "lucide-react";
-import { ProjectActions } from "@/components/projects/project-actions";
 import { ProjectMissing } from "@/components/projects/project-missing";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
@@ -48,7 +47,6 @@ const TABS: TabDefinition[] = [
 ];
 
 export function DemoWorkspaceLayout({ children }: { children: ReactNode }) {
-  const params = useParams<{ id: string }>();
   const pathname = usePathname();
   const { projects, ready } = useProjects();
   const id = "demo";
@@ -81,7 +79,7 @@ export function DemoWorkspaceLayout({ children }: { children: ReactNode }) {
 
   const base = `/demo`;
   const pathParts = pathname.split("/").filter(Boolean);
-  const section = pathParts[2] ?? "";
+  const section = pathParts[1] ?? "";
   const statusMeta = PROJECT_STATUS_META[project.status];
 
   const active = project.requirements.filter(
@@ -209,7 +207,7 @@ export function DemoWorkspaceLayout({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="Project workspace"
-          className="-mx-1 mt-7 flex gap-0.5 overflow-x-auto border-b border-white/[0.07] px-1"
+          className="mt-7 flex gap-0.5 overflow-x-auto border-b border-white/[0.07] px-1"
         >
           {TABS.map((tab) => {
             const href = tab.segment ? `${base}/${tab.segment}` : base;

@@ -46,13 +46,16 @@ export function NotificationBell() {
 
   useEffect(() => {
     if (isDemoMode) return;
-    void loadNotifications(false);
+    const first = window.setTimeout(() => void loadNotifications(false), 0);
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void loadNotifications(false);
       }
     }, 8000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
   }, []);
 
   useEffect(() => {

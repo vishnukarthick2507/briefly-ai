@@ -1,18 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 
 /**
- * The Playwright run executes the guest customer and admin E2E suites against
- * the local app and isolated local Supabase:
- * - `anonymous-customer.spec.ts`: guest workspace and admin auth.
- * - `admin-notifications.spec.ts`: admin notification dashboard access.
- * - `acceptance.spec.ts`: guest project ownership and admin mutations.
- *
- * Older specs that still test removed customer signup/login flows are out of
- * scope.
+ * Runs the browser tests against the app and an isolated local Supabase.
+ * - `anonymous-customer.spec.ts`: guest projects, privacy between guests, sample project.
+ * - `public-portals.spec.ts`: review portal, developer teams, contact masking, no login.
  */
 export default defineConfig({
   testDir: "tests/e2e",
-  testMatch: /(anonymous-customer|admin-notifications|acceptance)\.spec\.ts/,
   timeout: 300_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

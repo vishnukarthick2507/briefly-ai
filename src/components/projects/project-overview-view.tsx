@@ -35,6 +35,7 @@ import {
   QUESTION_STATUS_META,
   REQUIREMENT_STATUS_META,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, formatDate, formatDateTime, truncate } from "@/lib/utils";
 import type { RequirementStatus } from "@/types";
 
@@ -114,7 +115,7 @@ export function ProjectOverviewView() {
   const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
   const lastFailure = project.activity.find((event) => event.type === "analysis_failed");
 
-  const base = `/projects/${project.id}`;
+  const base = projectPath(project.id);
   const active = project.requirements.filter(
     (requirement) => requirement.approvalStatus !== "rejected",
   );
@@ -415,7 +416,7 @@ export function ProjectOverviewView() {
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                   <Link
-                    href={"/projects/" + project.id + "/conversation"}
+                    href={`${base}/conversation`}
                     className={buttonStyles("secondary", "sm", "ml-2")}
                   >
                     Conversation

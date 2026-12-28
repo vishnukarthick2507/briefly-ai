@@ -14,8 +14,8 @@ function needsGuestSession(pathname: string): boolean {
 
 /**
  * Next.js 16 Proxy: refreshes Supabase cookies and starts invisible customer
- * guest sessions. The public admin surface is a read-only demo; all admin
- * data APIs and mutation handlers retain their server-side requireAdmin guard.
+ * guest sessions. No page asks for a login: the admin area is open to visitors by
+ * design, and the server hides contact details in every response it sends them.
  */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -64,8 +64,6 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // /admin is intentionally public for the hackathon demo. This does not
-  // grant access to protected admin APIs or database records.
   return response;
 }
 

@@ -21,6 +21,7 @@ import {
   QUESTION_STATUS_META,
   VALIDATION_STATUS_META,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, formatDateTime } from "@/lib/utils";
 import type {
   AnswerInput,
@@ -130,7 +131,7 @@ export function QuestionCard({
         ) : null}
         {requirement ? (
           <Link
-            href={`/projects/${projectId}/requirements`}
+            href={`${projectPath(projectId)}/requirements`}
             className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 font-mono text-[10.5px] text-violet-300/85 transition hover:border-violet-400/25 hover:text-violet-200"
           >
             <Link2 className="size-3" aria-hidden />
@@ -157,7 +158,7 @@ export function QuestionCard({
         <p className="mt-2.5 text-[11px] leading-5 text-slate-500">
           Linked requirement:{" "}
           <Link
-            href={`/projects/${projectId}/requirements`}
+            href={`${projectPath(projectId)}/requirements`}
             className="font-medium text-slate-300 underline decoration-white/15 underline-offset-4 transition hover:text-violet-200"
           >
             {requirement.code} · {requirement.title}
