@@ -90,25 +90,23 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireCustomer();
+    const adminView = new URL(request.url).searchParams.get("admin") === "1";
+    const ctx = adminView ? await requireUser() : await requireCustomer();
+    if (adminView) { requireAdmin(ctx); ctx.profile.role = "admin"; }
     const supabase = ctx.supabase;
     const user = ctx.user;
     const profile = ctx.profile;
-
     const { id } = await params;
 
-    // Check project access
     const { data: project, error: projError } = await supabase
       .from("projects")
-      .select("user_id, status, assigned_developer_id")
+      .select("user_id, assigned_developer_id")
       .eq("id", id)
       .maybeSingle();
-
     if (projError || !project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    // Check membership
     const { data: membership } = await supabase
       .from("project_members")
       .select("role")
@@ -117,66 +115,41 @@ export async function POST(
       .maybeSingle();
 
     const userRole = profile.role;
-
-    // Determine if user can send messages
-    let canSend = false;
-
-    if (userRole === "client") {
-      // Clients can send messages in their own project
-      canSend = project.user_id === user.id || Boolean(membership);
-    } else if (userRole === "admin") {
-      // Admins are not project members. They can send messages to any project.
-      canSend = true;
-    } else if (userRole === "developer") {
-      // Developers can send messages in assigned projects only
-      const isAssigned = project.assigned_developer_id === user.id;
-      if (isAssigned) {
-        canSend = true;
-      } else {
-        return NextResponse.json({ error: "Forbidden - not assigned to this project" }, { status: 403 });
-      }
-    }
+    const isOwner = project.user_id === user.id;
+    const isAssignedDeveloper = project.assigned_developer_id === user.id;
+    const canSend = adminView
+      ? userRole === "admin"
+      : userRole === "client"
+        ? isOwner || Boolean(membership)
+        : userRole === "developer" && isAssignedDeveloper;
 
     if (!canSend) {
       return NextResponse.json({ error: "Forbidden - you cannot send messages to this project" }, { status: 403 });
     }
 
-    // Parse message content
     const body = await request.json();
     const validation = messageSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json({ error: validation.error.issues[0].message }, { status: 400 });
     }
 
-    const { content } = validation.data;
-
-    // Insert message
     const { data, error } = await supabase
       .from("project_messages")
-      .insert({
-        project_id: id,
-        sender_id: user.id,
-        role: userRole,
-        content,
-      })
+      .insert({ project_id: id, sender_id: user.id, role: userRole, content: validation.data.content })
       .select()
       .single();
-
     if (error) throw error;
 
-    // Notify appropriate users (admin, assigned developer)
-    // We'll use a simple approach - append audit event
     try {
-      const senderDetail = profile.full_name || "Unknown";
       await supabase.rpc("append_audit_event", {
         p_project_id: id,
         p_event_type: "new_message",
         p_title: "New message",
-        p_detail: `Message from ${senderDetail}`,
+        p_detail: `Message from ${profile.full_name || "Unknown"}`,
         p_metadata: { message_id: data.id, sender_role: userRole },
       });
     } catch {
-      // Non-critical - continue
+      // Message delivery must not fail because the optional activity event failed.
     }
 
     return NextResponse.json({ success: true, message: data });
