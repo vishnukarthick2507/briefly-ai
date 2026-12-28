@@ -10,6 +10,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { RiskCard } from "@/components/risks/risk-card";
 import { Button } from "@/components/ui/button";
 import { SectionHeader } from "@/components/ui/card";
@@ -17,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/form-controls";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { isDemoMode } from "@/lib/config";
-import { useProjects } from "@/lib/providers/project-provider";
+import { useProject } from "@/lib/hooks/use-project";
 import {
   GAP_KINDS,
   GAP_KIND_META,
@@ -39,14 +40,13 @@ const SEVERITY_ORDER: Record<Severity, number> = {
 
 export function RisksView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === (params.id ?? "demo"));
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const total = project.gaps.length;

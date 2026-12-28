@@ -19,12 +19,12 @@ import {
   Users,
 } from "lucide-react";
 import { ProjectActions } from "@/components/projects/project-actions";
+import { ProjectError } from "@/components/projects/project-error";
 import { ProjectMissing } from "@/components/projects/project-missing";
 import { Badge } from "@/components/ui/badge";
 import { buttonStyles } from "@/components/ui/button";
 import { WorkspaceSkeleton } from "@/components/ui/skeleton";
-import { isDemoMode } from "@/lib/config";
-import { useProjects } from "@/lib/providers/project-provider";
+import { useProject } from "@/lib/hooks/use-project";
 import { PROJECT_STATUS_META } from "@/lib/status";
 import { cn, formatDate, pluralize } from "@/lib/utils";
 import type { LucideIcon } from "lucide-react";
@@ -70,12 +70,11 @@ function resolveMilestoneIndex(status: ProjectStatus, hasReqs: boolean, hasBrief
 export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {
   const params = useParams<{ id: string }>();
   const pathname = usePathname();
-  const { projects, ready, reload } = useProjects();
   const id = params.id;
+  const { project, ready, error, reload } = useProject(id);
 
   // Keep project status, team assignment, and clarification requests fresh automatically.
   useEffect(() => {
-    if (isDemoMode) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         void reload();
@@ -95,7 +94,17 @@ export function ProjectWorkspaceLayout({ children }: { children: ReactNode }) {
     );
   }
 
-  const project = projects.find((item) => item.id === id);
+  if (error) {
+    return (
+      <div>
+        <ProjectError error={error} onRetry={reload} />
+        <div className="hidden" aria-hidden="true">
+          {children}
+        </div>
+      </div>
+    );
+  }
+
   if (!project) {
     return (
       <div>

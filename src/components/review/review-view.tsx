@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import {
   ApprovalStatusBadge,
   RequirementStatusBadge,
@@ -35,6 +36,7 @@ import { Input } from "@/components/ui/form-controls";
 import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useProject } from "@/lib/hooks/use-project";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   PRIORITY_META,
@@ -357,7 +359,8 @@ function ReviewItem({
 
 export function ReviewView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, reviewRequirement } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
+  const { reviewRequirement } = useProjects();
   const { toast } = useToast();
 
   const [filter, setFilter] = useState<FilterValue>("all");
@@ -368,8 +371,7 @@ export function ReviewView() {
   const [rejecting, setRejecting] = useState(false);
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === (params.id ?? "demo"));
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const projectId = project.id;
@@ -436,6 +438,7 @@ export function ReviewView() {
     setBusyKey(`${requirement.id}:${decision}`);
     try {
       await reviewRequirement(projectId, requirement.id, decision);
+      await reload();
       if (decision === "approved") {
         const classification =
           requirement.status !== "confirmed"
@@ -470,6 +473,7 @@ export function ReviewView() {
     setRejecting(true);
     try {
       await reviewRequirement(projectId, rejectTarget.id, "rejected");
+      await reload();
       toast({
         title: "Requirement rejected",
         description: `${rejectTarget.code} is excluded from future briefs and kept in the activity log. You can reopen it later.`,

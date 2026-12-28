@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams } from "next/navigation";
 import { Info, Search, SearchX } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { RequirementCard } from "@/components/requirements/requirement-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { SectionHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input, Select } from "@/components/ui/form-controls";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { useProjects } from "@/lib/providers/project-provider";
+import { useProject } from "@/lib/hooks/use-project";
 import {
   REQUIREMENT_CATEGORIES,
   REQUIREMENT_CATEGORY_LABELS,
@@ -32,14 +33,13 @@ const STATUS_ORDER: RequirementStatus[] = [
 
 export function RequirementsView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === (params.id ?? "demo"));
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const counts = {

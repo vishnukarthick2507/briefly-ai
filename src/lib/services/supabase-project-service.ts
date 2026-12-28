@@ -18,8 +18,19 @@ export const supabaseProjectService: ProjectService = {
     return request<Project[]>("/api/projects");
   },
   async getProject(id) {
-    const data = await request<Project>(`/api/projects/${id}`);
-    return data ?? null;
+    const res = await fetch(`/api/projects/${id}`, {
+      headers: { "Content-Type": "application/json" },
+    });
+    // A 404 means the project does not exist or is inaccessible to this session.
+    // Return null so callers can render a genuine not-found state instead of
+    // surfacing an authorization error as a network failure.
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      throw new Error(json?.error?.message ?? "Request failed");
+    }
+    const json = await res.json();
+    return json.data ?? null;
   },
   async createProject(input) {
     return request<Project>("/api/projects", {

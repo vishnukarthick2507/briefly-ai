@@ -9,6 +9,7 @@ import {
   SkipForward,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { QuestionCard } from "@/components/questions/question-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Select } from "@/components/ui/form-controls";
 import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { useProjects } from "@/lib/providers/project-provider";
+import { useProject } from "@/lib/hooks/use-project";
 import { PRIORITY_META, PRIORITY_ORDER } from "@/lib/status";
 import { cn, percent } from "@/lib/utils";
 import type { Priority, QuestionStatus } from "@/types";
@@ -51,13 +52,12 @@ const SORT_ORDER: Record<QuestionStatus, number> = {
 
 export function QuestionsView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>("all");
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === (params.id ?? "demo"));
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const requirementById = new Map(

@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
@@ -25,6 +26,7 @@ import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { isDemoMode } from "@/lib/config";
+import { useProject } from "@/lib/hooks/use-project";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   AUDIT_STATUS_META,
@@ -45,27 +47,29 @@ const STATUS_ORDER: RequirementStatus[] = [
 
 export function ProjectOverviewView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, analyzeProject, reload } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
+  const { analyzeProject } = useProjects();
   const { toast } = useToast();
   const [analyzing, setAnalyzing] = useState(false);
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [responseDraft, setResponseDraft] = useState("");
   const [sendingResponse, setSendingResponse] = useState(false);
-  const id = params.id ?? "demo";
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === id);
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
+
+  const projectId = project.id;
 
   async function handleRetryAnalysis() {
     if (!project) return;
     setAnalyzing(true);
     try {
-      const updated = await analyzeProject(project.id);
+      await analyzeProject(project.id);
+      await reload();
       toast({
         title: "Analysis completed",
-        description: `${updated.requirements.length} requirements and ${updated.questions.length} questions are ready.`,
+        description: `${project.requirements.length} requirements and ${project.questions.length} questions are ready.`,
         variant: "success",
       });
     } catch (error) {
@@ -83,7 +87,7 @@ export function ProjectOverviewView() {
     if (!responseDraft.trim()) return;
     setSendingResponse(true);
     try {
-      const res = await fetch(`/api/projects/${id}/clarifications/${cid}/respond`, {
+      const res = await fetch(`/api/projects/${projectId}/clarifications/${cid}/respond`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: responseDraft }),
@@ -110,7 +114,7 @@ export function ProjectOverviewView() {
   const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
   const lastFailure = project.activity.find((event) => event.type === "analysis_failed");
 
-  const base = `/projects/${id}`;
+  const base = `/projects/${project.id}`;
   const active = project.requirements.filter(
     (requirement) => requirement.approvalStatus !== "rejected",
   );
@@ -411,7 +415,7 @@ export function ProjectOverviewView() {
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                   <Link
-                    href={"/projects/" + id + "/conversation"}
+                    href={"/projects/" + project.id + "/conversation"}
                     className={buttonStyles("secondary", "sm", "ml-2")}
                   >
                     Conversation

@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { useProjects } from "@/lib/providers/project-provider";
+import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
+import { useProject } from "@/lib/hooks/use-project";
 
 type MessageRole = "client" | "admin" | "developer" | "ai";
 
@@ -144,8 +146,7 @@ export function ConversationView({
   adminMode = false,
   externalAccess = false,
 }: ConversationViewProps) {
-  const { ready, projects } = useProjects();
-  const project = projects.find((p) => p.id === projectId);
+  const { project, ready, error, reload } = useProject(projectId);
   const canLoadConversation = adminMode || externalAccess || Boolean(project);
   const resolvedTitle = projectTitle ?? project?.title;
   const [resolvedDevName, setResolvedDevName] = useState<string | null>(
@@ -420,12 +421,28 @@ export function ConversationView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, canLoadConversation, adminMode, externalAccess]);
 
-  if (!canLoadConversation && !ready) {
+  if (!ready) {
     return (
       <Card className="flex min-h-[260px] items-center justify-center p-6 text-slate-400">
         <Loader2 className="mr-2 size-5 animate-spin text-violet-400" aria-hidden />
         Loading conversation…
       </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-[260px] items-center justify-center p-6">
+        <ProjectError error={error} onRetry={reload} />
+      </div>
+    );
+  }
+
+  if (!project && !adminMode && !externalAccess) {
+    return (
+      <div className="flex min-h-[260px] items-center justify-center p-6">
+        <ProjectMissing />
+      </div>
     );
   }
 
