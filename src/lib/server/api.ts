@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 import { AiError, agentStageLabel } from "@/lib/ai/ai-client";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types";
@@ -272,12 +272,28 @@ export function requireDeveloper(ctx: AuthContext): void {
   requireRole(ctx, ["developer", "admin"]);
 }
 
+/**
+ * Public admin access for the hackathon deployment.
+ *
+ * The dashboard itself stays unchanged. Admin API handlers switch to a
+ * server-only Supabase service client after this explicit guard is called.
+ * The service-role secret is never sent to the browser.
+ *
+ * WARNING: this intentionally makes every admin API callable by anyone.
+ */
 export function requireAdmin(ctx: AuthContext): void {
-  // Guest sessions can never be administrators.
-  if (ctx.isAnonymous) {
-    throw new ApiError(403, "FORBIDDEN", "You do not have permission to do that.");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) {
+    throw new ApiError(
+      503,
+      "CONFIGURATION_ERROR",
+      "Public admin access is not configured. Set SUPABASE_SERVICE_ROLE_KEY on the server.",
+    );
   }
-  requireRole(ctx, ["admin"]);
+  ctx.supabase = createClient(url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
 }
 
 /** Map a database failure to an ApiError without leaking database internals. */
