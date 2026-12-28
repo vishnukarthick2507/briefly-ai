@@ -31,11 +31,20 @@ export const GET = route(async (_request: Request, context: { params: Promise<{ 
   const adminView = new URL(_request.url).searchParams.get("admin") === "1";
   const ctx = adminView ? await requireUser() : await requireCustomer();
   if (adminView) requireAdmin(ctx);
-  const access = adminView ? null : await requireProjectAccess(ctx.supabase, id, ctx.profile);
-  // Admins can export any authorized project brief. A client can export only
-  // a project they own. Other roles and other clients are denied.
-  if (!adminView && access && !access.isAdmin && access.projectRole !== "owner") {
-    throw new ApiError(403, "FORBIDDEN", "You do not have permission to download this PDF.");
+  const { data: accessProject, error: accessProjectError } = await ctx.supabase
+    .from("projects").select("user_id, assigned_developer_id").eq("id", id).maybeSingle();
+  if (accessProjectError || !accessProject) throw new ApiError(404, "NOT_FOUND", "Project not found.");
+  if (adminView) {
+    // Admin review access is validated by requireAdmin above.
+  } else if (ctx.profile.role === "developer") {
+    if (accessProject.assigned_developer_id !== ctx.user.id) {
+      throw new ApiError(403, "FORBIDDEN", "This project is not assigned to your developer account.");
+    }
+  } else {
+    const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
+    if (!access.isAdmin && access.projectRole !== "owner") {
+      throw new ApiError(403, "FORBIDDEN", "You do not have permission to download this PDF.");
+    }
   }
 
   const { data: projectOwner, error: ownerError } = await ctx.supabase.from("projects").select("user_id, assigned_developer_id").eq("id", id).maybeSingle();
