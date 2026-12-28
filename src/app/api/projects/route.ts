@@ -1,7 +1,8 @@
 import { loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireCustomer, dbError, appendAudit } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, requireUser, dbError, appendAudit } from "@/lib/server/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createProjectSchema } from "@/lib/workflow/schemas";
 import { isAiConfigured } from "@/lib/ai/ai-client";
 import { runAnalysisForProject } from "@/lib/server/analysis-runner";
@@ -11,18 +12,24 @@ import { PROJECT_RATE_LIMITS, enforceRateLimit, getClientIp } from "@/lib/server
 export const maxDuration = 120;
 
 export const GET = route(async () => {
-  const ctx = await requireCustomer();
-  const { data, error } = await ctx.supabase
-    .from("projects")
-    .select("id")
-    .order("updated_at", { ascending: false });
+  const existing = await requireUser().catch(() => null);
+  const ctx = existing?.profile.role === "developer" ? existing : await requireCustomer();
+
+  // Developer workspaces contain only projects explicitly assigned to that
+  // developer. Use the server-only admin client so the assigned-developer
+  // relationship remains the authorization boundary even when RLS policies
+  // are configured for client-owned projects only.
+  const supabase = ctx.profile.role === "developer" ? createSupabaseAdminClient() : ctx.supabase;
+  let query = supabase.from("projects").select("id").order("updated_at", { ascending: false });
+  if (ctx.profile.role === "developer") query = query.eq("assigned_developer_id", ctx.user.id);
+  else query = query.eq("user_id", ctx.user.id);
+
+  const { data, error } = await query;
   if (error) dbError("projects.list", error);
   const ids = (data ?? []).map((row: { id: string }) => row.id);
-  const names = await loadProfileNames(ctx.supabase, [ctx.profile.id]);
-  const projects = await (async () => {
-    const { loadProjectsByIds } = await import("@/lib/server/project-repo");
-    return loadProjectsByIds(ctx.supabase, ids, names);
-  })();
+  const names = await loadProfileNames(supabase, [ctx.profile.id]);
+  const { loadProjectsByIds } = await import("@/lib/server/project-repo");
+  const projects = await loadProjectsByIds(supabase, ids, names);
   return NextResponse.json({ success: true, data: projects, error: null });
 });
 
