@@ -1,7 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const ADMIN_PREFIX = "/admin";
 /** Customer workspace paths that get an invisible guest session on first visit. */
 const CUSTOMER_PREFIXES = ["/dashboard", "/projects", "/api/projects"];
 
@@ -14,25 +13,18 @@ function needsGuestSession(pathname: string): boolean {
 }
 
 /**
- * Next.js 16 Proxy: refreshes the Supabase session cookies, sends guest
- * visitors into an invisible anonymous session for the customer workspace,
- * and redirects unauthenticated requests away from /admin.
- *
- * Admin authentication is unchanged. Real authorization is always enforced
- * again in Route Handlers, layouts and Row Level Security.
+ * Next.js 16 Proxy: refreshes Supabase cookies and starts invisible customer
+ * guest sessions. The public admin surface is a read-only demo; all admin
+ * data APIs and mutation handlers retain their server-side requireAdmin guard.
  */
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const { pathname } = request.nextUrl;
-  request.headers.set("x-pathname", pathname);
 
-  if (!url || !key) {
-    return NextResponse.next();
-  }
+  if (!url || !key) return NextResponse.next();
 
   let response = NextResponse.next({ request });
-
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll() {
@@ -54,7 +46,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  let user: { id: string; is_anonymous?: boolean } | null = null;
+  let user: { id: string } | null = null;
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -62,30 +54,18 @@ export async function proxy(request: NextRequest) {
     user = null;
   }
 
-  // Customers need no account. Create an invisible guest session the first
-  // time they enter the real workspace. /demo and / never create a session.
   if (!user && needsGuestSession(pathname)) {
     try {
-      const { data, error } = await supabase.auth.signInAnonymously({
+      await supabase.auth.signInAnonymously({
         options: { data: { full_name: "Guest user" } },
       });
-      if (!error && data.user) {
-        user = data.user;
-      }
     } catch {
-      // If anonymous sign-in is unavailable, route handlers return a clear 503.
+      // Customer APIs return a clear configuration error if guest auth is unavailable.
     }
   }
 
-  const adminArea = isUnder(pathname, ADMIN_PREFIX);
-  const adminLogin = pathname === "/admin/login";
-  if (adminArea && !adminLogin && (!user || user.is_anonymous === true)) {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/admin/login";
-    redirectUrl.search = `?next=${encodeURIComponent(pathname)}`;
-    return NextResponse.redirect(redirectUrl);
-  }
-
+  // /admin is intentionally public for the hackathon demo. This does not
+  // grant access to protected admin APIs or database records.
   return response;
 }
 
