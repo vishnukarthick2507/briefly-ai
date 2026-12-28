@@ -165,7 +165,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
     if (!id) return;
     setDownloading(true);
     try {
-      const response = await fetch(`/api/projects/${id}/brief/pdf`, { cache: "no-store" });
+      const response = await fetch(`/api/projects/${id}/brief/pdf?admin=1`, { cache: "no-store" });
       if (!response.ok) {
         let message = "The PDF could not be created.";
         try {
@@ -432,6 +432,7 @@ export default function AdminProjectDetailPage({ params }: { params: Promise<{ i
             projectTitle={detail.summary.title}
             assignedDeveloperName={detail.summary.assignedDeveloperName}
             assignedDeveloperId={detail.summary.assignedDeveloperId}
+            adminMode
           />
         </ProjectProvider>
       )}
