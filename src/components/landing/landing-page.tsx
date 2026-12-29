@@ -271,8 +271,8 @@ export function LandingPage() {
             <img
               src="/briefly-banner.svg"
               width={1280}
-              height={440}
-              alt="A pen marks up a client message on a desk: clear, unclear and missing details are labelled one by one."
+              height={460}
+              alt="A client message is sorted into a brief: confirmed, unclear and missing points are labelled, the client answers, and a person approves each one."
               className="h-auto w-full"
             />
             <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
