@@ -1,24 +1,27 @@
 # Briefly AI · Clear project briefs from rough requests
 
 <p align="center">
-  <img src="./public/briefly-banner.svg" alt="The message “Build a modern website for my bakery, quickly.” being marked up: website and bakery are confirmed, modern and quickly are unclear, and the budget is missing." width="100%" />
+  <img src="./public/briefly-banner.svg" alt="On a wooden desk, a pen marks up the message “Build a modern website for my bakery, quickly.” Website and bakery are clear, modern and quickly need a question, and a sticky note says the budget is missing." width="100%" />
 </p>
 <p align="center">
-  <a href="https://briefly-ai-three.vercel.app/"><img src="./docs/icons/open-live-app.svg" width="216" height="48" alt="Open the live app" /></a>
+  <a href="https://briefly-ai-three.vercel.app/"><img src="./docs/icons/client-login.svg" width="220" height="56" alt="Client login" /></a>
+  &nbsp;&nbsp;
+  <a href="https://briefly-ai-three.vercel.app/admin"><img src="./docs/icons/admin-login.svg" width="220" height="56" alt="Admin login" /></a>
 </p>
 <p align="center">
-  <a href="https://briefly-ai-three.vercel.app/">Client side</a> · <a href="https://briefly-ai-three.vercel.app/admin">Admin side</a> · <a href="https://briefly-ai-three.vercel.app/demo">Sample project</a><br />
-  <sub>No login on any of them</sub>
+  <sub>Both open straight away. No account or password is needed. You can also look at the <a href="https://briefly-ai-three.vercel.app/demo">sample project</a>.</sub>
 </p>
 <p align="center">
   <a href="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml"><img src="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml/badge.svg?branch=main" alt="Quality checks" /></a>
 </p>
 
+## Demo video
+
 <p align="center">
-  <a href="./docs/briefly-ai-demo.mp4"><img src="./docs/images/demo-poster.jpg" alt="Watch the two-minute demo video" width="100%" /></a>
+  <a href="https://briefly-ai-three.vercel.app/watch"><img src="./docs/images/demo-preview.webp" alt="Moving preview of the demo video. Select it to play the full video with sound." width="100%" /></a>
 </p>
 <p align="center">
-  <a href="./docs/briefly-ai-demo.mp4">Watch or download the demo video</a> · 2 minutes, with subtitles
+  <a href="https://briefly-ai-three.vercel.app/watch"><b>Play the full video with sound</b></a> · 2 minutes, with subtitles
 </p>
 
 ## About
@@ -296,7 +299,8 @@ npm run build
 | `src/lib/server` | Sessions, access checks, contact masking, rate limits and data access |
 | `supabase` | Migrations and access tests |
 | `tests` | Unit, integration and browser tests |
-| `docs` | Architecture, API and database notes, and the demo video with its [subtitles](docs/briefly-ai-demo.srt) |
+| `docs` | Architecture, API and database notes, and the demo video's [subtitles](docs/briefly-ai-demo.srt) |
+| `public` | Banners and the [demo video](public/briefly-ai-demo.mp4) |
 
 More detail: [architecture](docs/SYSTEM_ARCHITECTURE.md) · [agents](docs/AGENT_SPECIFICATIONS.md) · [database](docs/DATABASE_SCHEMA.md) · [API](docs/API_CONTRACTS.md)
 
@@ -332,12 +336,21 @@ More detail: [architecture](docs/SYSTEM_ARCHITECTURE.md) · [agents](docs/AGENT_
       </a><br />
       <sub>@Vishwaruban-S</sub>
     </td>
+  </tr>
+  <tr>
     <td align="center">
       <a href="https://github.com/10divyashree11-ui">
         <img src="https://github.com/10divyashree11-ui.png" width="80" alt="Divyashree" /><br />
         <sub><b>Divyashree</b></sub>
       </a><br />
       <sub>@10divyashree11-ui</sub>
+    </td>
+    <td align="center">
+      <a href="https://github.com/mayaa-77">
+        <img src="https://github.com/mayaa-77.png" width="80" alt="Mayaa" /><br />
+        <sub><b>Mayaa</b></sub>
+      </a><br />
+      <sub>@mayaa-77</sub>
     </td>
     <td align="center">
       <a href="https://github.com/vishnukarthick2507">
@@ -354,5 +367,5 @@ More detail: [architecture](docs/SYSTEM_ARCHITECTURE.md) · [agents](docs/AGENT_
 © 2026 The Briefly AI team. All rights reserved. You're welcome to read the code, but please ask before reusing it.
 
 <p align="center">
-  <img src="./public/briefly-footer.svg" alt="Request, requirements, questions, review, brief." width="100%" />
+  <img src="./public/briefly-footer.svg" alt="A pen ticks off request, requirements, questions, review and brief, then a stamp marks the sheet as checked by a person." width="100%" />
 </p>
