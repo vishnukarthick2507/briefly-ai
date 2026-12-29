@@ -272,7 +272,7 @@ export function LandingPage() {
               src="/briefly-banner.svg"
               width={1280}
               height={440}
-              alt="A client message being marked up: confirmed, unclear and missing details are labelled one by one."
+              alt="A pen marks up a client message on a desk: clear, unclear and missing details are labelled one by one."
               className="h-auto w-full"
             />
             <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
@@ -668,7 +668,7 @@ export function LandingPage() {
             width={1280}
             height={244}
             loading="lazy"
-            alt="Request, requirements, questions, review, brief: clear before you build."
+            alt="A checklist on a desk, ticked off from request to brief and stamped as checked by a person: clear before you build."
             className="mb-14 h-auto w-full"
           />
           <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
@@ -702,6 +702,11 @@ export function LandingPage() {
                 <li>
                   <Link href="/admin" className="text-slate-400 transition hover:text-white">
                     Admin portal
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/watch" className="text-slate-400 transition hover:text-white">
+                    Demo video
                   </Link>
                 </li>
               </ul>
