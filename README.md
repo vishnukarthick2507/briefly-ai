@@ -157,10 +157,10 @@ Our Round 2 plan for improvement 2 named accounts with Google sign-in. The commi
 ## How it works
 
 <p align="center">
-  <img src="./docs/images/how-it-works.svg" alt="An animated workflow in eight steps: client's message, Requirement Analyzer, Requirement Classifier, Gap and Risk Agent, Question Generator, Answer Validation, human review, then Brief and Audit. Unclear answers go back to the Question Generator." width="100%" />
+  <img src="./docs/images/how-it-works.svg" alt="An animated workflow that runs step by step: client's message, Requirement Analyzer, Requirement Classifier, Gap and Risk Agent, Question Generator, client answers, Answer Validation, human review, Brief and Audit, then PDF and submission. Unclear answers go back to the Question Generator." width="100%" />
 </p>
 
-Six AI agents each do one small job, and a person makes the decisions. The drawing follows one example request from start to finish.
+The workflow above replays one example request. Six AI agents each do one job, an unclear answer goes back for another question, and a person approves the result before the brief is written.
 
 <details>
 <summary><b>Read the steps as text</b></summary>
@@ -172,9 +172,11 @@ Six AI agents each do one small job, and a person makes the decisions. The drawi
 | **3. Requirement Classifier** | AI agent | Labels each one as confirmed, assumption, unclear or missing |
 | **4. Gap and Risk Agent** | AI agent | Lists what the request leaves out and what could go wrong |
 | **5. Question Generator** | AI agent | Turns the gaps into questions for the client |
-| **6. Answer Validation** | AI agent | Checks whether each answer settles the question. If not, it goes back to step 5 |
-| **7. Human review** | Person | Approves, edits or rejects every requirement |
-| **8. Brief and Audit** | AI agent | Writes the brief and checks it. It is then ready to download as a PDF and submit |
+| **6. Client answers** | Client | Answers, skips or marks a question as undecided |
+| **7. Answer Validation** | AI agent | Checks whether each answer settles the question. If not, it goes back to step 5 |
+| **8. Human review** | Person | Approves, edits or rejects every requirement |
+| **9. Brief and Audit** | AI agent | Writes the brief and checks it for open points |
+| **10. PDF and submission** | Client | Downloads the PDF and submits the brief for review |
 
 </details>
 
