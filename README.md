@@ -18,10 +18,10 @@
 ## Demo video
 
 <p align="center">
-  <a href="https://briefly-ai-three.vercel.app/watch"><img src="./docs/images/demo-preview.webp" alt="Moving preview of the demo video. Select it to play the full video with sound." width="100%" /></a>
+  <a href="https://briefly-ai-three.vercel.app/watch"><img src="./docs/images/demo-video.webp" alt="The full Briefly AI demo with subtitles, playing without sound: the problem, the client side, the admin side and the final-round improvements." width="100%" /></a>
 </p>
 <p align="center">
-  <a href="https://briefly-ai-three.vercel.app/watch"><b>Play the full video with sound</b></a> · 2 minutes, with subtitles
+  The full two-minute demo plays here with subtitles. <a href="https://briefly-ai-three.vercel.app/watch"><b>Watch it with sound</b></a>
 </p>
 
 ## About
@@ -38,22 +38,82 @@ We wanted one rule to hold everywhere: **an AI suggestion must never quietly bec
 
 ## What you can do
 
+Say a client sends you this: **“Build a modern website for my bakery, quickly.”** Briefly AI helps you see what that message really tells you:
+
+| In the message | What it means | What you do next |
+| --- | --- | --- |
+| “website for my bakery” | ✅ **Confirmed.** The client said it. | Approve it |
+| “modern” | 🟠 **Unclear.** It could mean anything. | Ask which style they like |
+| “quickly” | 🟠 **Unclear.** There is no date. | Ask for the deadline |
+| Nothing about money | 🔴 **Missing.** Nobody mentioned it. | Ask for the budget |
+
+### If you are the client or the freelancer
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/paste.svg" alt="A rough message being written on paper" width="100%" /><br />
+      <b>Start with a messy message</b><br />
+      Paste the request exactly as it was sent. You do not need to tidy it up.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/evidence.svg" alt="A requirement linked back to the words it came from" width="100%" /><br />
+      <b>See where each point came from</b><br />
+      Every requirement sits next to the client’s own words, so you can check it.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/gaps.svg" alt="A sticky note marking a missing budget" width="100%" /><br />
+      <b>Find what is missing</b><br />
+      Gaps and risks show up before work starts, when they are still cheap to fix.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/questions.svg" alt="A question and its answer" width="100%" /><br />
+      <b>Ask better questions</b><br />
+      Each question explains why it matters. If the answer is still vague, the app asks again.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/decide.svg" alt="One item approved and another crossed out" width="100%" /><br />
+      <b>Keep the final say</b><br />
+      You approve, edit or reject every point. The AI cannot approve anything.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/brief.svg" alt="A finished project brief saved as a PDF" width="100%" /><br />
+      <b>Share one clear brief</b><br />
+      Download a PDF that both sides can agree on. Open points stay visible in it.
+    </td>
+  </tr>
+</table>
+
 <p align="center">
   <img src="./docs/images/client-questions.png" alt="The Questions page for a bakery project, showing a high-priority question with the reason it matters and a box for the answer." width="100%" />
+  <br /><sub>A real question from the app, with the reason it matters.</sub>
 </p>
 
-| Area | Features |
-| --- | --- |
-| **New project** | Paste the request in the client's own words. Three example ideas are included. |
-| **Requirements** | See each requirement with its source quote, category, priority and one of four labels: confirmed, assumption, unclear or missing. |
-| **Questions** | Answer, skip or mark a question as undecided. Each question says why it matters. If an answer does not settle the point, the app asks a follow-up. |
-| **Risks and gaps** | Read what the request leaves open, how serious it is and a suggested way to resolve it. |
-| **Review** | Edit, approve, reject or reopen each requirement. |
-| **Project brief** | Generate a versioned brief with an audit verdict. Open items stay visible. Download it as a PDF and submit it for review. |
-| **Conversation** | Message the project team. |
-| **Activity** | See who did what and when. |
-| **Admin portal** | Review clients, submissions and projects. Accept and assign a team in one step, reject with a reason, change status, write private notes, message the team or the client, and preview the PDF. |
-| **Developer portal** | Choose Team 1 to Team 10 and see only the projects assigned to that team. |
+### If you are the admin
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/assign.svg" alt="A new submission moving to a team" width="100%" /><br />
+      <b>Accept and assign together</b><br />
+      Read the brief, pick one of ten teams and accept it in one step. You can also reject it with a reason.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/messages.svg" alt="A client chat beside a locked team chat" width="100%" /><br />
+      <b>Keep team talk private</b><br />
+      Message the client in one place and your team in another. Clients cannot see team notes.
+    </td>
+    <td width="33%" valign="top">
+      <img src="./docs/icons/features/progress.svg" alt="A project moving through its stages" width="100%" /><br />
+      <b>Follow every project</b><br />
+      See the status of each project and a record of who did what, and when.
+    </td>
+  </tr>
+</table>
+
+Teams have their own [developer portal](https://briefly-ai-three.vercel.app/developer/teams), which shows only the projects assigned to them.
 
 ## User guide
 
@@ -99,19 +159,27 @@ Our Round 2 plan for improvement 2 named accounts with Google sign-in. The commi
 
 ## How it works
 
-```mermaid
-flowchart LR
-  A[Client's message] --> B[Requirement Analyzer]
-  B --> C[Requirement Classifier]
-  C --> D[Gap and Risk Agent]
-  D --> E[Question Generator]
-  E --> F[Client answers]
-  F --> G[Answer Validation]
-  G -- unclear --> E
-  G --> H[Human review]
-  H --> I[Brief and Audit]
-  I --> J[PDF and submission]
-```
+<p align="center">
+  <img src="./docs/images/how-it-works.svg" alt="An animated workflow in eight steps: client's message, Requirement Analyzer, Requirement Classifier, Gap and Risk Agent, Question Generator, Answer Validation, human review, then Brief and Audit. Unclear answers go back to the Question Generator." width="100%" />
+</p>
+
+Six AI agents each do one small job, and a person makes the decisions. The drawing follows one example request from start to finish.
+
+<details>
+<summary><b>Read the steps as text</b></summary>
+
+| Step | Who | What happens |
+| --- | --- | --- |
+| **1. Client's message** | Client | Writes the request in their own words |
+| **2. Requirement Analyzer** | AI agent | Picks out each separate need and the words it came from |
+| **3. Requirement Classifier** | AI agent | Labels each one as confirmed, assumption, unclear or missing |
+| **4. Gap and Risk Agent** | AI agent | Lists what the request leaves out and what could go wrong |
+| **5. Question Generator** | AI agent | Turns the gaps into questions for the client |
+| **6. Answer Validation** | AI agent | Checks whether each answer settles the question. If not, it goes back to step 5 |
+| **7. Human review** | Person | Approves, edits or rejects every requirement |
+| **8. Brief and Audit** | AI agent | Writes the brief and checks it. It is then ready to download as a PDF and submit |
+
+</details>
 
 The browser never talks to Gemini or the database directly. Every request goes through a Next.js route that checks the session, the input and what the caller may see. The database then applies its own access rules.
 
