@@ -4,8 +4,7 @@ import {
   route,
   parseJson,
   requireAdmin,
-  requireCustomer,
-  requireUser,
+  requirePortalUser,
   dbError,
   ApiError,
   uuidParam,
@@ -22,7 +21,7 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
   uuidParam(id, "project ID");
 
   const adminView = new URL(request.url).searchParams.get("admin") === "1";
-  const ctx = adminView ? await requireUser() : await requireCustomer();
+  const ctx = await requirePortalUser(request);
   if (adminView) {
     requireAdmin(ctx);
     ctx.profile.role = "admin";

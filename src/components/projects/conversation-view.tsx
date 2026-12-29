@@ -183,7 +183,7 @@ export function ConversationView({
   const [readIds, setReadIds] = useState<string[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
 
-  const querySuffix = adminMode ? "?admin=1" : "";
+  const querySuffix = adminMode ? "?admin=1" : externalAccess ? "?team=1" : "";
 
   function mapRow(row: ProjectMessageRow, viewerId: string | null): Message {
     const fallbackName =

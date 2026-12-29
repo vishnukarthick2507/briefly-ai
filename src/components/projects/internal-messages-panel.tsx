@@ -22,7 +22,7 @@ export function InternalMessagesPanel({
   projectId: string;
   adminMode?: boolean;
 }) {
-  const querySuffix = adminMode ? "?admin=1" : "";
+  const querySuffix = adminMode ? "?admin=1" : "?team=1";
   const { toast } = useToast();
   const [messages, setMessages] = useState<InternalMessage[]>([]);
   const [draft, setDraft] = useState("");

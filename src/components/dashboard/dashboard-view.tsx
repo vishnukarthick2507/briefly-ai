@@ -343,7 +343,7 @@ export function DashboardView() {
               Welcome back, {greetingName}.
             </h1>
             <p className="mt-3 text-[15px] leading-7 text-slate-400">
-              You have {projects.length} active {projects.length === 1 ? "project" : "projects"} in
+              You have {projects.length} active {projects.length === 1 ? "project" : "projects"} in{" "}
               {demo ? "this demo workspace" : "your workspace"}. {openQuestions > 0
                 ? `${openQuestions} ${openQuestions === 1 ? "question is" : "questions are"} waiting for a client decision.`
                 : "Every client question is resolved."}

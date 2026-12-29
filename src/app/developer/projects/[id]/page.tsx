@@ -161,8 +161,8 @@ export default function DeveloperProjectDetailPage({
     tone: "neutral" as const,
   };
   const briefVersion = detail.project.briefs[0]?.version ?? detail.summary.briefVersion;
-  const pdfInlineUrl = `/api/projects/${projectId}/brief/pdf?inline=1`;
-  const pdfDownloadUrl = `/api/projects/${projectId}/brief/pdf?download=1`;
+  const pdfInlineUrl = `/api/projects/${projectId}/brief/pdf?team=1&inline=1`;
+  const pdfDownloadUrl = `/api/projects/${projectId}/brief/pdf?team=1&download=1`;
 
   return (
     <div className="min-h-screen bg-[#060711] text-slate-100">
