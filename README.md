@@ -9,7 +9,7 @@
   <a href="https://briefly-ai-three.vercel.app/admin"><img src="./docs/icons/admin-login.svg" width="220" height="56" alt="Admin login" /></a>
 </p>
 <p align="center">
-  <sub>Both open straight away. No account or password is needed. You can also look at the <a href="https://briefly-ai-three.vercel.app/demo">sample project</a>.</sub>
+  <sub>Both open straight away. No account password or login is needed. You can also look at the <a href="https://briefly-ai-three.vercel.app/demo">sample project</a>.</sub>
 </p>
 <p align="center">
   <a href="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml"><img src="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml/badge.svg?branch=main" alt="Quality checks" /></a>
