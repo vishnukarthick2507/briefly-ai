@@ -7,7 +7,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * signed-in user's cookies so every query runs under Row Level Security.
  * No service-role key is used anywhere in this application.
  */
-export async function createSupabaseServerClient(): Promise<SupabaseClient> {
+export type SessionKind = "visitor" | "team";
+
+/**
+ * Developer teams keep their session in a separate cookie. Without it, opening
+ * a team would replace the visitor's guest session and hide their own projects.
+ */
+export const TEAM_SESSION_COOKIE = "briefly-team-session";
+
+export async function createSupabaseServerClient(
+  session: SessionKind = "visitor",
+): Promise<SupabaseClient> {
   const cookieStore = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -16,6 +26,7 @@ export async function createSupabaseServerClient(): Promise<SupabaseClient> {
   }
 
   return createServerClient(url, key, {
+    ...(session === "team" ? { cookieOptions: { name: TEAM_SESSION_COOKIE } } : {}),
     cookies: {
       getAll() {
         return cookieStore.getAll();

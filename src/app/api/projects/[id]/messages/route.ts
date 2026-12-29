@@ -5,8 +5,7 @@ import {
   parseJson,
   dbError,
   requireAdmin,
-  requireCustomer,
-  requireUser,
+  requirePortalUser,
   ApiError,
   uuidParam,
 } from "@/lib/server/api";
@@ -20,7 +19,7 @@ const messageSchema = z.object({
 
 async function resolveMessageContext(request: Request, projectId: string) {
   const adminView = new URL(request.url).searchParams.get("admin") === "1";
-  const ctx = adminView ? await requireUser() : await requireCustomer();
+  const ctx = await requirePortalUser(request);
   if (adminView) {
     requireAdmin(ctx);
     ctx.profile.role = "admin";

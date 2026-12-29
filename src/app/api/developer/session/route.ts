@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { ApiError, jsonOk, route, requireUser } from "@/lib/server/api";
+import { ApiError, jsonOk, route, requireTeam } from "@/lib/server/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -14,7 +14,7 @@ const demoTeamSchema = z.object({
 });
 
 export const GET = route(async () => {
-  const ctx = await requireUser();
+  const ctx = await requireTeam();
   if (ctx.isAnonymous || (ctx.profile.role !== "developer" && ctx.profile.role !== "admin")) {
     throw new ApiError(401, "UNAUTHENTICATED", "Choose a developer team to continue.");
   }
@@ -36,7 +36,7 @@ export const POST = route(async (request: Request) => {
     throw new ApiError(400, "VALIDATION_ERROR", "The request body must be valid JSON.");
   }
 
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient("team");
 
   // Opens a real Supabase session for the chosen team. The server makes a
   // one-time link and uses it at once, so no password exists to leak.
@@ -86,7 +86,7 @@ export const POST = route(async (request: Request) => {
 });
 
 export const DELETE = route(async () => {
-  const supabase = await createSupabaseServerClient();
+  const supabase = await createSupabaseServerClient("team");
   await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
   return NextResponse.json({ success: true, data: { signedOut: true }, error: null });
 });

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isDemoDeveloperEmail } from "@/lib/developer-teams";
 
 /** Customer workspace paths that get an invisible guest session on first visit. */
 const CUSTOMER_PREFIXES = ["/dashboard", "/projects", "/api/projects", "/admin", "/api/admin"];
@@ -46,7 +47,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  let user: { id: string } | null = null;
+  let user: { id: string; email?: string } | null = null;
   try {
     const result = await supabase.auth.getUser();
     user = result.data.user;
@@ -54,7 +55,7 @@ export async function proxy(request: NextRequest) {
     user = null;
   }
 
-  if (!user && needsGuestSession(pathname)) {
+  if ((!user || isDemoDeveloperEmail(user.email)) && needsGuestSession(pathname)) {
     try {
       await supabase.auth.signInAnonymously({
         options: { data: { full_name: "Guest user" } },

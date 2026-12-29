@@ -5,7 +5,7 @@ import {
   appendAudit,
   dbError,
   parseJson,
-  requireUser,
+  requireTeam,
   route,
   uuidParam,
 } from "@/lib/server/api";
@@ -20,7 +20,7 @@ export const PATCH = route(async (request: Request, context: { params: Promise<{
   const { id } = await context.params;
   uuidParam(id, "project ID");
 
-  const ctx = await requireUser();
+  const ctx = await requireTeam();
   if (ctx.isAnonymous || (ctx.profile.role !== "developer" && ctx.profile.role !== "admin")) {
     throw new ApiError(401, "UNAUTHENTICATED", "Sign in with a developer account to update status.");
   }

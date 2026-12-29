@@ -208,6 +208,94 @@ test("a submission goes from the client to the admin to the chosen team", async 
   for (const c of [client.context, visitor, team.context, otherTeam.context]) await c.close();
 });
 
+test("opening a team in the same browser keeps the visitor's own workspace", async ({ browser }) => {
+  const title = `Portal same browser ${SUFFIX}`;
+  const { context, page, id, ownerId } = await submittedProject(browser, title);
+
+  await page.goto(`/admin/projects/${id}`);
+  await page.locator("#accept-team").selectOption({ label: "Team 3" });
+  await page.getByRole("button", { name: /Accept & Assign/ }).click();
+  await expect(page.getByText("Assigned to Team 3").first()).toBeVisible();
+
+  await page.goto("/developer/teams");
+  await page.getByRole("button", { name: /^Team 3 / }).click();
+  await page.waitForURL(/\/developer$/);
+  await expect(page.getByText(title).first()).toBeVisible();
+  await page.goto(`/developer/projects/${id}`);
+  const reply = `Hello from the team ${SUFFIX}`;
+  await page.getByLabel("Type a message").fill(reply);
+  await page.getByLabel("Type a message").press("Enter");
+  await expect(page.getByText(reply)).toBeVisible();
+  const internal = `Team only ${SUFFIX}`;
+  await page.getByLabel("Internal message").fill(internal);
+  await page.getByLabel("Internal message").press("Enter");
+  await expect(page.getByText(internal)).toBeVisible();
+  for (const link of ["Download PDF", "Open tab"]) {
+    const href = await page.getByRole("link", { name: link }).getAttribute("href");
+    const pdf = await context.request.get(href!);
+    expect(pdf.status(), link).toBe(200);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  }
+  await page.getByRole("button", { name: "Mark In Development" }).click();
+  await expect(page.getByText(/status updated to in development/i)).toBeVisible();
+
+  // The client side is still the same guest, sees the reply, and not the internal message.
+  await page.goto("/dashboard");
+  await expect(page.getByText("Guest workspace")).toBeVisible();
+  await expect(page.getByText(title).first()).toBeVisible();
+  const session = (await (await context.request.get("/api/auth/session")).json()) as {
+    data: { user: { id: string } };
+  };
+  expect(session.data.user.id).toBe(ownerId);
+  await page.goto(`/projects/${id}/conversation`);
+  await expect(page.getByText(reply)).toBeVisible();
+  await expect(page.getByText(internal)).toHaveCount(0);
+
+  // A project started now belongs to the guest, and leaving the team changes nothing here.
+  const next = await context.request.post("/api/projects", {
+    data: {
+      title: `${title} second`,
+      description: "Started after opening a team page.",
+      industry: "Hospitality & Food",
+      initialIdea: "I want a simple page where local customers can book a table for dinner.",
+    },
+  });
+  expect(next.status()).toBe(201);
+  const nextId = ((await next.json()) as { data: { id: string } }).data.id;
+  const owner = await service.from("projects").select("user_id").eq("id", nextId).single();
+  expect(owner.data!.user_id).toBe(ownerId);
+  await page.goto("/developer");
+  await page.getByRole("button", { name: "Switch team" }).click();
+  await page.waitForURL(/\/developer\/teams$/);
+  expect((await context.request.get("/api/developer/projects")).status()).toBe(401);
+  expect((await context.request.get(`/api/projects/${nextId}`)).status()).toBe(200);
+  await context.close();
+});
+
+test("a visitor left in a team by an older visit gets a guest workspace again", async ({ browser }) => {
+  const { context, page } = await openTeam(browser, "Team 4");
+  // Older versions kept the team session in the visitor's cookie. Recreate that state.
+  const project = new URL(config.url).hostname.split(".")[0];
+  const cookies = await context.cookies();
+  const old = cookies
+    .filter((c) => c.name.startsWith("briefly-team-session"))
+    .map((c) => ({ ...c, name: c.name.replace("briefly-team-session", `sb-${project}-auth-token`) }));
+  expect(old.length).toBeGreaterThan(0);
+  await context.clearCookies();
+  await context.addCookies(old);
+  const before = await (await context.request.get("/api/auth/session")).text();
+  expect(before).toContain("team4@briefly-ai.demo");
+
+  await page.goto("/dashboard");
+  await expect(page.getByText("Guest workspace")).toBeVisible();
+  const after = (await (await context.request.get("/api/auth/session")).json()) as {
+    data: { user: { id: string; isAnonymous: boolean } };
+  };
+  expect(after.data.user.isAnonymous).toBe(true);
+  ownerIds.add(after.data.user.id);
+  await context.close();
+});
+
 test("the admin can reject a submission with a reason", async ({ browser }) => {
   const client = await submittedProject(browser, `Portal rejection ${SUFFIX}`);
   const visitor = await browser.newContext();

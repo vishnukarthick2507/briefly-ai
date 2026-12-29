@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 import { AiError, agentStageLabel } from "@/lib/ai/ai-client";
 import { isDemoDeveloperEmail } from "@/lib/developer-teams";
 import { maskContactDetails } from "@/lib/server/privacy";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseServerClient, type SessionKind } from "@/lib/supabase/server";
 import type { UserRole } from "@/types";
 
 export type ApiErrorCode =
@@ -195,9 +195,9 @@ export interface AuthContext {
   isAnonymous: boolean;
 }
 
-export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
+export async function getSupabaseOrThrow(session: SessionKind = "visitor"): Promise<SupabaseClient> {
   try {
-    return await createSupabaseServerClient();
+    return await createSupabaseServerClient(session);
   } catch {
     throw new ApiError(
       503,
@@ -255,6 +255,27 @@ export async function requireUser(): Promise<AuthContext> {
   return loadAuthContext(supabase, data.user);
 }
 
+/** The developer team opened in this browser. It is separate from the visitor's own session. */
+export async function requireTeam(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow("team");
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Choose a developer team to continue.");
+  }
+  return loadAuthContext(supabase, data.user);
+}
+
+/**
+ * Picks the session for routes shared by the three portals: `?admin=1` comes
+ * from the admin console, `?team=1` from a team page, and anything else is the
+ * customer. The flag only selects a session. Every route still checks access.
+ */
+export async function requirePortalUser(request: Request): Promise<AuthContext> {
+  const params = new URL(request.url).searchParams;
+  if (params.get("admin") === "1") return requireUser();
+  return params.get("team") === "1" ? requireTeam() : requireCustomer();
+}
+
 /**
  * Resolves the customer context without asking for an account. If the visitor
  * has no session yet, an invisible guest session is created. The guest user
@@ -264,7 +285,8 @@ export async function requireUser(): Promise<AuthContext> {
 export async function requireCustomer(): Promise<AuthContext> {
   const supabase = await getSupabaseOrThrow();
   const { data, error } = await supabase.auth.getUser();
-  if (!error && data.user) {
+  // Older visits stored a team session here. Give those visitors a guest workspace again.
+  if (!error && data.user && !isDemoDeveloperEmail(data.user.email)) {
     return loadAuthContext(supabase, data.user);
   }
 

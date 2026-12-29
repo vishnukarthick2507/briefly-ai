@@ -4,6 +4,7 @@ import {
   route,
   parseJson,
   dbError,
+  requireTeam,
   requireUser,
   requireAdmin,
   ApiError,
@@ -17,8 +18,9 @@ const messageSchema = z.object({
 });
 
 async function getInternalContext(request: Request) {
-  const adminView = new URL(request.url).searchParams.get("admin") === "1";
-  const ctx = await requireUser();
+  const params = new URL(request.url).searchParams;
+  const adminView = params.get("admin") === "1";
+  const ctx = !adminView && params.get("team") === "1" ? await requireTeam() : await requireUser();
 
   // Only explicitly requested admin-console calls (?admin=1) or genuine admin
   // accounts elevate to admin. Guest clients must NEVER gain internal-message access.

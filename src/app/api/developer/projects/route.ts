@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { ApiError, dbError, requireUser, route } from "@/lib/server/api";
+import { ApiError, dbError, requireTeam, route } from "@/lib/server/api";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { loadProfileNames, loadProjectsByIds } from "@/lib/server/project-repo";
 
 export const GET = route(async () => {
-  const ctx = await requireUser();
+  const ctx = await requireTeam();
   if (ctx.isAnonymous || (ctx.profile.role !== "developer" && ctx.profile.role !== "admin")) {
     throw new ApiError(401, "UNAUTHENTICATED", "Sign in with a developer account to view assigned projects.");
   }

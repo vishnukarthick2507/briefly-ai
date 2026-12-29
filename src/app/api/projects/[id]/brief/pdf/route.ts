@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, requireAdmin, requireCustomer, requireUser, ApiError, uuidParam, shouldMaskContacts } from "@/lib/server/api";
+import { route, requireAdmin, requirePortalUser, ApiError, uuidParam, shouldMaskContacts } from "@/lib/server/api";
 import { maskContactDetails } from "@/lib/server/privacy";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { renderBriefPdf } from "@/lib/pdf/brief-pdf";
@@ -14,7 +14,7 @@ export const GET = route(async (request: Request, context: { params: Promise<{ i
   const wantDownload = url.searchParams.get("download") === "1";
   const wantInline = url.searchParams.get("inline") === "1" || (adminView && !wantDownload);
 
-  const ctx = adminView ? await requireUser() : await requireCustomer();
+  const ctx = await requirePortalUser(request);
   if (adminView) requireAdmin(ctx);
 
   let dataClient = ctx.supabase;
