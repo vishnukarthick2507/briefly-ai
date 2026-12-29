@@ -1,7 +1,7 @@
 # Briefly AI · Clear project briefs from rough requests
 
 <p align="center">
-  <img src="./public/briefly-banner.svg" alt="On a wooden desk, a pen marks up the message “Build a modern website for my bakery, quickly.” Website and bakery are clear, modern and quickly need a question, and a sticky note says the budget is missing." width="100%" />
+  <img src="./public/briefly-banner.svg" alt="Know what your client means before you build. The message “Build a modern website for my bakery, quickly.” is sorted into a brief: the website is confirmed, the style and date are unclear, and the budget is missing. The client answers, then a person approves all four points." width="100%" />
 </p>
 <p align="center">
   <a href="https://briefly-ai-three.vercel.app/"><img src="./docs/icons/client-login.svg" width="220" height="56" alt="Client login" /></a>
@@ -13,6 +13,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml"><img src="https://github.com/vishnukarthick2507/briefly-ai/actions/workflows/quality.yml/badge.svg?branch=main" alt="Quality checks" /></a>
+  <a href="./LICENSE"><img src="./docs/icons/license-mit.svg" width="82" height="20" alt="MIT license" /></a>
 </p>
 
 ## Demo video
@@ -23,9 +24,17 @@ Press play to watch the two-minute demo with subtitles. GitHub starts videos mut
 
 ## About
 
-Briefly AI turns a client's rough message into a project brief that both sides can check. It pulls out each requirement with the sentence it came from, marks what is unclear or missing, and prepares the questions to send back. A person approves every requirement before it counts as agreed.
+**Briefly AI turns a client's rough message into a clear project brief that both sides can check.** It is for freelancers, small agencies and the clients who hire them.
 
-It has two sides, and neither asks for a login. **Clients** describe the work, answer questions and approve the brief at the [main site](https://briefly-ai-three.vercel.app/). **Administrators** review submissions, assign a team and follow the project in the [admin portal](https://briefly-ai-three.vercel.app/admin).
+You paste the message as it was sent. Six AI agents pick out each requirement, keep the client's own words beside it, and label it as confirmed, assumption, unclear or missing. The app then prepares questions for the gaps. The AI never approves anything. Only a person can approve, edit or reject a point, and the PDF marks any point that is still waiting for approval.
+
+| Side | Who it is for | What they do there |
+| --- | --- | --- |
+| [Client side](https://briefly-ai-three.vercel.app/) | Clients and freelancers | Paste a request, answer questions, review each point and download the brief |
+| [Admin side](https://briefly-ai-three.vercel.app/admin) | The person running the projects | Review submissions, accept or reject them, assign a team and follow progress |
+| [Developer side](https://briefly-ai-three.vercel.app/developer/teams) | Development teams | See the projects assigned to their team |
+
+None of them asks for a login, because the hackathon committee asked for open access. Briefly AI was built by a team of six for the final round of the hackathon.
 
 ## Why we built it
 
@@ -160,7 +169,7 @@ Our Round 2 plan for improvement 2 named accounts with Google sign-in. The commi
   <img src="./docs/images/how-it-works.svg" alt="An animated workflow that runs step by step: client's message, Requirement Analyzer, Requirement Classifier, Gap and Risk Agent, Question Generator, client answers, Answer Validation, human review, Brief and Audit, then PDF and submission. Unclear answers go back to the Question Generator." width="100%" />
 </p>
 
-The workflow above replays one example request. Six AI agents each do one job, an unclear answer goes back for another question, and a person approves the result before the brief is written.
+The workflow above replays one example request. Six AI agents each do one job, an unclear answer goes back for another question, and only a person can approve the requirements.
 
 <details>
 <summary><b>Read the steps as text</b></summary>
@@ -429,9 +438,11 @@ More detail: [architecture](docs/SYSTEM_ARCHITECTURE.md) · [agents](docs/AGENT_
   </tr>
 </table>
 
-## Copyright
+## License
 
-© 2026 The Briefly AI team. All rights reserved. You're welcome to read the code, but please ask before reusing it.
+Briefly AI is released under the [MIT License](LICENSE). You can use, change and share the code, as long as you keep the copyright and license notice. Packages and icons made by others keep their own licenses.
+
+© 2026 The Briefly AI team
 
 <p align="center">
   <img src="./public/briefly-footer.svg" alt="A pen ticks off request, requirements, questions, review and brief, then a stamp marks the sheet as checked by a person." width="100%" />
