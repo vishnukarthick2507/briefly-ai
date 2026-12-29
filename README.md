@@ -1,4 +1,4 @@
-# Briefly AI · Clear project briefs from rough requests 
+# Briefly AI · Clear project briefs from rough requests
 
 <p align="center">
   <img src="./public/briefly-banner.svg" alt="Know what your client means before you build. The message “Build a modern website for my bakery, quickly.” is sorted into a brief: the website is confirmed, the style and date are unclear, and the budget is missing. The client answers, then a person approves all four points." width="100%" />
