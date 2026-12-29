@@ -17,12 +17,9 @@
 
 ## Demo video
 
-<p align="center">
-  <a href="https://briefly-ai-three.vercel.app/watch"><img src="./docs/images/demo-video.webp" alt="The full Briefly AI demo with subtitles, playing without sound: the problem, the client side, the admin side and the final-round improvements." width="100%" /></a>
-</p>
-<p align="center">
-  The full two-minute demo plays here with subtitles. <a href="https://briefly-ai-three.vercel.app/watch"><b>Watch it with sound</b></a>
-</p>
+https://github.com/user-attachments/assets/f6f8b812-1bd2-4c7c-a9ad-15dfb3e9439b
+
+Press play to watch the two-minute demo with sound and subtitles. If the player does not load, [watch it on the live site](https://briefly-ai-three.vercel.app/watch).
 
 ## About
 
