@@ -20,7 +20,7 @@
 
 https://github.com/user-attachments/assets/bb4cfa0b-e45c-4bc2-80c5-5790a358e7b2
 
-Press play to watch the two-minute demo with subtitles. GitHub starts videos muted, so select the speaker icon for sound. If the player does not load, [watch it on the live site](https://briefly-ai-three.vercel.app/watch).
+Press play to watch the two-minute demo with subtitles. GitHub starts videos muted, so select the speaker icon for audio. If the player does not load, [watch it on the live site](https://briefly-ai-three.vercel.app/watch).
 
 ## About
 
