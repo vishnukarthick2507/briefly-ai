@@ -14,7 +14,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || "https://briefly-ai-three.vercel.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Briefly AI — From vague idea to validated project brief",
     template: "%s · Briefly AI",
@@ -23,12 +26,17 @@ export const metadata: Metadata = {
     "Briefly AI turns vague client ideas into validated, structured, and traceable software project briefs. Every requirement keeps its evidence, and assumptions never become confirmed facts by accident.",
   applicationName: "Briefly AI",
   keywords: [
-    "requirement engineering",
     "project brief",
-    "AI requirements",
-    "software discovery",
-    "traceability",
+    "client brief generator",
+    "requirements gathering",
+    "requirement engineering",
+    "freelancer tools",
+    "scope of work",
+    "clarification questions",
+    "requirement traceability",
   ],
+  category: "productivity",
+  authors: [{ name: "The Briefly AI team", url: "https://github.com/vishnukarthick2507/briefly-ai" }],
 };
 
 export const viewport: Viewport = {

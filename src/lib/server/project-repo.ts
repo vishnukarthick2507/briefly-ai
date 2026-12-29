@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/server/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
   ActivityEvent,
   AdminProjectDetail,
@@ -433,7 +434,10 @@ function auditToActivity(event: AuditEvent): ActivityEvent {
     projectId: event.projectId ?? "",
     type: event.eventType,
     title: event.title,
-    detail: event.detail,
+    detail:
+      event.eventType === "status_changed"
+        ? event.detail.replace(/_/g, " ").replace(" → ", " to ")
+        : event.detail,
     createdAt: event.createdAt,
     actorName: event.actorName ?? null,
   };
@@ -474,8 +478,26 @@ export async function loadProjectsByIds(
       .eq("role", "owner"),
   ]);
 
-  for (const result of [requirementsRes, questionsRes, gapsRes, briefsRes, auditRes, submissionsRes, clarificationsRes, projectMembersRes]) {
+  const childResults: Array<[string, { error: { message?: string; code?: string } | null }]> = [
+    ["requirements", requirementsRes],
+    ["questions", questionsRes],
+    ["project_gaps", gapsRes],
+    ["briefs", briefsRes],
+    ["audit_events", auditRes],
+    ["project_submissions", submissionsRes],
+    ["developer_clarification_requests", clarificationsRes],
+    ["project_members", projectMembersRes],
+  ];
+  for (const [table, result] of childResults) {
     if (result.error) {
+      console.error(
+        JSON.stringify({
+          scope: "api",
+          context: `projects.load.${table}`,
+          code: result.error.code,
+          error: (result.error.message ?? "").slice(0, 200),
+        }),
+      );
       throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
     }
   }
@@ -494,6 +516,17 @@ export async function loadProjectsByIds(
       .order("created_at"),
   ]);
   if (answersRes.error || responsesRes.error) {
+    const failure = answersRes.error
+      ? { table: "answers", error: answersRes.error }
+      : { table: "clarification_responses", error: responsesRes.error };
+    console.error(
+      JSON.stringify({
+        scope: "api",
+        context: `projects.load.${failure.table}`,
+        code: failure.error?.code,
+        error: (failure.error?.message ?? "").slice(0, 200),
+      }),
+    );
     throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
   }
 
@@ -513,6 +546,14 @@ export async function loadProjectsByIds(
     .in("id", projectIds)
     .order("updated_at", { ascending: false });
   if (projectRows.error) {
+    console.error(
+      JSON.stringify({
+        scope: "api",
+        context: "projects.load.projects",
+        code: projectRows.error.code,
+        error: (projectRows.error.message ?? "").slice(0, 200),
+      }),
+    );
     throw new ApiError(500, "INTERNAL_ERROR", "The project data could not be loaded.");
   }
 
@@ -556,6 +597,7 @@ export async function loadProjectsByIds(
       assignedDeveloperName: row.assigned_developer_id
         ? (profileNames?.get(row.assigned_developer_id) ?? null)
         : null,
+      assignedAt: row.assigned_at,
       ownerName: owner ? (profileNames?.get(owner.user_id) ?? null) : null,
       ownerEmail: null,
     };
@@ -569,7 +611,22 @@ export async function loadProject(
   profileNames?: Map<string, string>,
 ): Promise<Project | null> {
   const projects = await loadProjectsByIds(supabase, [projectId], profileNames);
-  return projects[0] ?? null;
+  const project = projects[0] ?? null;
+  if (project?.assignedDeveloperId && !project.assignedDeveloperName) {
+    // The caller could read the project, so they may know who builds it. Other
+    // profiles stay private to them, so only the name is read on their behalf.
+    try {
+      const { data } = await createSupabaseAdminClient()
+        .from("profiles")
+        .select("full_name")
+        .eq("id", project.assignedDeveloperId)
+        .maybeSingle();
+      project.assignedDeveloperName = data?.full_name || null;
+    } catch {
+      // Without a service key the page simply leaves the name out.
+    }
+  }
+  return project;
 }
 
 export async function loadProfileNames(
@@ -629,7 +686,7 @@ export async function loadAdminSummaries(
       description: row.description,
       industry: row.industry,
       status: row.status,
-      ownerName: ownerProfile?.full_name ?? "Unknown client",
+      ownerName: ownerProfile ? ownerProfile.full_name || "Guest user" : "Unknown client",
       ownerEmail: ownerProfile?.email ?? "",
       assignedDeveloperId: row.assigned_developer_id,
       assignedDeveloperName: developer?.full_name ?? null,
@@ -738,7 +795,7 @@ export async function loadAdminDetail(
     description: row.description,
     industry: row.industry,
     status: row.status,
-    ownerName: ownerProfile?.full_name ?? "Unknown client",
+    ownerName: ownerProfile ? ownerProfile.full_name || "Guest user" : "Unknown client",
     ownerEmail: ownerProfile?.email ?? "",
     assignedDeveloperId: row.assigned_developer_id,
     assignedDeveloperName: developerProfile?.full_name ?? null,
@@ -755,7 +812,9 @@ export async function loadAdminDetail(
     project,
     client: {
       id: row.user_id,
-      name: ownerProfile?.full_name ?? project.ownerName ?? "Unknown client",
+      name: ownerProfile
+        ? ownerProfile.full_name || "Guest user"
+        : (project.ownerName ?? "Unknown client"),
       email: ownerProfile?.email ?? "",
       role: ownerProfile?.role ?? "client",
       createdAt: ownerProfile?.created_at,

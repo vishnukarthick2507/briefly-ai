@@ -5,7 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 
 export function ProjectMissing({
   title = "Project not found",
-  description = "This project does not exist in the local demo workspace. It may have been removed from this browser, or the link may be out of date.",
+  description = "This project was not found in your workspace. It may have been deleted, or it belongs to a different browser session.",
 }: {
   title?: string;
   description?: string;

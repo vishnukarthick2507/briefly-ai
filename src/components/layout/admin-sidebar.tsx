@@ -9,15 +9,12 @@ import {
   Folder,
   Clipboard,
   MessageCircle,
-  Shield,
-  Settings,
-  LogOut,
+  Code2,
 } from "lucide-react";
 
-function isNavActive(href: string): boolean {
-  const pathname = usePathname();
+function isNavActive(pathname: string, href: string): boolean {
   if (href === "/admin") return pathname === "/admin";
-  return pathname === href;
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 const ADMIN_NAV_ITEMS = [
@@ -27,9 +24,8 @@ const ADMIN_NAV_ITEMS = [
   { label: "Submissions", href: "/admin/submissions", icon: Folder },
   { label: "Projects", href: "/admin/projects", icon: Folder },
   { label: "Developers", href: "/admin/developers", icon: Clipboard },
+  { label: "Developer Portal", href: "/developer/teams", icon: Code2 },
   { label: "Notifications", href: "/admin/notifications", icon: MessageCircle },
-  { label: "Activity Logs", href: "/admin/activity-logs", icon: Shield },
-  { label: "Settings", href: "/admin/settings", icon: Settings },
 ];
 
 export function AdminSidebar() {
@@ -37,7 +33,7 @@ export function AdminSidebar() {
   const pathname = usePathname();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 flex flex-col w-64 border-r border-white/[0.06] bg-[#080a15]/95 sm:block">
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col w-64 border-r border-white/[0.06] bg-[#080a15]/95">
               <div className="flex h-[64px] items-center justify-between px-4">
         <div className="flex items-center gap-3">
           <span className="text-xl font-semibold text-white">Briefly AI</span>
@@ -46,7 +42,7 @@ export function AdminSidebar() {
 
       <nav aria-label="Main navigation" className="space-y-1 px-4 py-3">
         {ADMIN_NAV_ITEMS.map((item) => {
-          const active = isNavActive(item.href);
+          const active = isNavActive(pathname, item.href);
           return (
             <Link
               key={item.href}

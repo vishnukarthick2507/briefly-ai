@@ -1,27 +1,25 @@
-import type { Metadata } from "next";
-import { AuthView } from "@/components/auth/auth-view";
+import { redirect } from "next/navigation";
 
-// Reads ?next= at request time, so this route cannot be prerendered.
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: "Sign in",
-  description: "Sign in to your Briefly AI workspace.",
-};
-
-function safeNext(value: string | undefined): string | undefined {
-  if (!value) return undefined;
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return undefined;
-  }
-  return value;
-}
-
+/**
+ * Customer login was removed. Customers use the workspace without an account.
+ * A stale /login?next=/admin... link still reaches the admin portal.
+ */
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string }>;
 }) {
   const params = await searchParams;
-  return <AuthView mode="login" nextPath={safeNext(params.next)} authError={params.error} />;
+  const next = params.next;
+  if (
+    next &&
+    next.startsWith("/admin") &&
+    !next.startsWith("//") &&
+    !next.includes("\\")
+  ) {
+    redirect(next);
+  }
+  redirect("/dashboard");
 }

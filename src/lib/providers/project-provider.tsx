@@ -15,14 +15,19 @@ import type {
   ReviewDecision,
   SubmitProjectInput,
 } from "@/types";
+import { publishProject } from "@/lib/project-updates";
 import { projectService } from "@/lib/services";
 
 interface ProjectContextValue {
   projects: Project[];
+  /** Set only inside /demo, where every page shows this project. */
+  sampleProject?: Project;
   ready: boolean;
   loadError: string | null;
   reload: () => Promise<void>;
   createProject: (input: CreateProjectInput) => Promise<Project>;
+  updateProject: (projectId: string, input: { title?: string; description?: string }) => Promise<Project>;
+  deleteProject: (projectId: string) => Promise<void>;
   analyzeProject: (projectId: string) => Promise<Project>;
   submitProject: (projectId: string, input: SubmitProjectInput) => Promise<Project>;
   updateRequirement: (
@@ -45,7 +50,7 @@ interface ProjectContextValue {
   restoreDemoProjects: () => Promise<Project[]>;
 }
 
-const ProjectContext = createContext<ProjectContextValue | null>(null);
+export const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 function sortByUpdated(projects: Project[]): Project[] {
   return [...projects].sort(
@@ -68,7 +73,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       const data = await projectService.listProjects();
       setProjects(data);
     } catch (error) {
-      setLoadError(errorMessage(error, "The demo workspace could not be loaded."));
+      setLoadError(errorMessage(error, "Your projects could not be loaded."));
     } finally {
       setReady(true);
     }
@@ -85,7 +90,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setLoadError(errorMessage(error, "The demo workspace could not be loaded."));
+        setLoadError(errorMessage(error, "Your projects could not be loaded."));
         setReady(true);
       });
     return () => {
@@ -94,6 +99,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   }, []);
 
   function replaceProject(updated: Project) {
+    publishProject(updated);
     setProjects((current) =>
       sortByUpdated([updated, ...current.filter((item) => item.id !== updated.id)]),
     );
@@ -103,6 +109,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     const project = await projectService.createProject(input);
     setProjects((current) => sortByUpdated([project, ...current]));
     return project;
+  }
+
+  async function updateProject(
+    projectId: string,
+    input: { title?: string; description?: string },
+  ): Promise<Project> {
+    const updated = await projectService.updateProject(projectId, input);
+    replaceProject(updated);
+    return updated;
+  }
+
+  async function deleteProject(projectId: string): Promise<void> {
+    await projectService.deleteProject(projectId);
+    setProjects((current) => current.filter((item) => item.id !== projectId));
   }
 
   async function analyzeProject(projectId: string): Promise<Project> {
@@ -184,6 +204,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         loadError,
         reload: loadProjects,
         createProject,
+        updateProject,
+        deleteProject,
         analyzeProject,
         submitProject,
         updateRequirement,

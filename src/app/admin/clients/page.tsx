@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Client {
   id: string;
@@ -16,44 +16,52 @@ interface Client {
 }
 
 export default function AdminClientsPage() {
+  const router = useRouter();
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
-  const load = async () => {
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/admin/clients?search=${encodeURIComponent(search || "")}&page=${page}&pageSize=${pageSize}`, {
-        cache: "no-store",
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setError(json?.error?.message ?? "Could not load clients.");
-      } else {
-        setClients(json.data.clients as Client[]);
-        setTotalPages(json.data.totalPages ?? 1);
-        setTotal(json.data.total ?? 0);
-      }
-    } catch {
-      setError("Could not load clients.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    load();
+    let cancelled = false;
+    const controller = new AbortController();
+
+    async function fetchClients() {
+      try {
+        const res = await fetch(
+          `/api/admin/clients?search=${encodeURIComponent(search || "")}&page=${page}&pageSize=${pageSize}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        const json = await res.json();
+        if (cancelled) return;
+        if (!res.ok || !json.success) {
+          setError(json?.error?.message ?? "Could not load clients.");
+        } else {
+          setClients(json.data.clients as Client[]);
+          setTotalPages(json.data.totalPages ?? 1);
+          setTotal(json.data.total ?? 0);
+          setError(null);
+        }
+      } catch {
+        if (!cancelled) setError("Could not load clients.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void fetchClients();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
   }, [search, page, pageSize]);
 
   const handleViewDetails = (clientId: string) => {
-    window.location.href = `/admin/clients/${clientId}`;
+    router.push(`/admin/clients/${clientId}`);
   };
 
   if (loading) {
@@ -107,12 +115,6 @@ export default function AdminClientsPage() {
           </select>
         </div>
       </div>
-
-      {notice ? (
-        <p role="status" className="rounded-xl border border-emerald-400/25 bg-emerald-500/10 p-3 text-sm text-emerald-100">
-          {notice}
-        </p>
-      ) : null}
 
       <div className="flex items-center gap-2 text-sm text-slate-400">
         <span>Total clients: {total}</span>

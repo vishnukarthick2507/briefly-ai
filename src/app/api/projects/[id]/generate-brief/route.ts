@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, appendAudit, recordAiExecution } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError, appendAudit, recordAiExecution } from "@/lib/server/api";
 import { generateBriefSchema } from "@/lib/workflow/schemas";
 import { createGeminiClient, AiError } from "@/lib/ai/ai-client";
 import { runBriefPipeline } from "@/lib/workflow/orchestrator";
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   await enforceRateLimit(ctx.user.id, "brief", AI_RATE_LIMITS.brief, {
     ip: getClientIp(request),
   });

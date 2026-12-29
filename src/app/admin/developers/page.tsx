@@ -35,11 +35,25 @@ export default function AdminDevelopersPage() {
     async function load() {
       setError(null);
       try {
-        const [devRes, projRes] = await Promise.all([
-          fetch("/api/admin/users?role=developer", { cache: "no-store" }),
-          fetch("/api/admin/projects", { cache: "no-store" }),
-        ]);
-        const devJson = await devRes.json();
+        let devRes = await fetch("/api/admin/users?role=developer", { cache: "no-store" });
+        let initialDevJson = await devRes.json();
+        const existingEmails = new Set(
+          ((initialDevJson.data ?? []) as DeveloperProfile[]).map((d) => d.email.toLowerCase()),
+        );
+        const missingDemoTeam = Array.from({ length: 10 }, (_, i) => `team${i + 1}@briefly-ai.demo`).some(
+          (email) => !existingEmails.has(email),
+        );
+        if (devRes.ok && initialDevJson.success && missingDemoTeam) {
+          const setupRes = await fetch("/api/admin/developer-teams/setup", { method: "POST" });
+          if (!setupRes.ok) {
+            const setupJson = await setupRes.json().catch(() => null);
+            throw new Error(setupJson?.error?.message ?? "Could not create demo developer teams.");
+          }
+          devRes = await fetch("/api/admin/users?role=developer", { cache: "no-store" });
+          initialDevJson = await devRes.json();
+        }
+        const projRes = await fetch("/api/admin/projects", { cache: "no-store" });
+        const devJson = initialDevJson;
         const projJson = await projRes.json();
         if (!devRes.ok || !devJson.success) {
           throw new Error(devJson?.error?.message ?? "Could not load developers.");
@@ -64,17 +78,26 @@ export default function AdminDevelopersPage() {
           }
         }
 
-        const summaries: DeveloperSummary[] = devRows.map((dev) => {
-          const assigned = byDeveloper.get(dev.id) ?? [];
-          return {
-            id: dev.id,
-            name: dev.name || dev.email.split("@")[0],
-            email: dev.email,
-            role: dev.role,
-            workload: assigned.length,
-            assignedProjects: assigned,
-          };
-        });
+        const summaries: DeveloperSummary[] = devRows
+          .map((dev) => {
+            const assigned = byDeveloper.get(dev.id) ?? [];
+            return {
+              id: dev.id,
+              name: dev.name || dev.email.split("@")[0],
+              email: dev.email,
+              role: dev.role,
+              workload: assigned.length,
+              assignedProjects: assigned,
+            };
+          })
+          .sort((a, b) => {
+            const ma = /^Team\s+(\d+)$/i.exec(a.name.trim());
+            const mb = /^Team\s+(\d+)$/i.exec(b.name.trim());
+            if (ma && mb) return Number(ma[1]) - Number(mb[1]);
+            if (ma) return -1;
+            if (mb) return 1;
+            return a.name.localeCompare(b.name);
+          });
 
         if (active) {
           setDevelopers(summaries);
@@ -113,15 +136,21 @@ export default function AdminDevelopersPage() {
             Manage developer profiles, workload and project assignments.
           </p>
         </div>
-        <div className="flex gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <Link href="/admin" className="text-violet-300 hover:underline">
             Dashboard
           </Link>
           <Link href="/admin/projects" className="text-violet-300 hover:underline">
             Projects
           </Link>
-          <Link href="/admin/users" className="text-violet-300 hover:underline">
-            Users
+          <Link href="/admin/registered-users" className="text-violet-300 hover:underline">
+            Registered users
+          </Link>
+          <Link
+            href="/developer/teams"
+            className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/20"
+          >
+            Open Developer Portal ↗
           </Link>
         </div>
       </div>

@@ -1,154 +1,126 @@
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, appendAudit } from "@/lib/server/api";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { z } from "zod";
+import {
+  route,
+  parseJson,
+  dbError,
+  requireUser,
+  requireAdmin,
+  ApiError,
+  uuidParam,
+} from "@/lib/server/api";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { loadProfileNames } from "@/lib/server/project-repo";
 
-// Schema for message content
 const messageSchema = z.object({
-  content: z.string().min(1).max(5000),
+  content: z.string().trim().min(1, "Enter a message before sending.").max(5000),
 });
 
-// GET: Get internal team messages for a project
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
+async function getInternalContext(request: Request) {
+  const adminView = new URL(request.url).searchParams.get("admin") === "1";
+  const ctx = await requireUser();
 
+  // Only explicitly requested admin-console calls (?admin=1) or genuine admin
+  // accounts elevate to admin. Guest clients must NEVER gain internal-message access.
+  if (adminView || ctx.profile.role === "admin") {
+    requireAdmin(ctx);
+    ctx.profile.role = "admin";
+    return { ctx, dataClient: ctx.supabase, isAdmin: true };
+  }
+
+  if (!ctx.isAnonymous && ctx.profile.role === "developer") {
+    return { ctx, dataClient: createSupabaseAdminClient(), isAdmin: false };
+  }
+
+  throw new ApiError(403, "FORBIDDEN", "Internal messages are restricted to admins and assigned developers.");
+}
+
+export const GET = route(
+  async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params;
+    uuidParam(id, "project ID");
 
-    // Get profile
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, role, full_name")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
-    }
-
-    // Check project access - only admins and assigned developers
-    const { data: project, error: projError } = await supabase
+    const { ctx, dataClient, isAdmin } = await getInternalContext(request);
+    const { data: project, error: projectError } = await dataClient
       .from("projects")
-      .select("user_id, assigned_developer_id")
+      .select("assigned_developer_id")
       .eq("id", id)
       .maybeSingle();
+    if (projectError) dbError("internal-messages/project", projectError);
+    if (!project) throw new ApiError(404, "NOT_FOUND", "Project not found.");
 
-    if (projError || !project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    if (!isAdmin && project.assigned_developer_id !== ctx.user.id) {
+      throw new ApiError(403, "FORBIDDEN", "This project is not assigned to your developer team.");
     }
 
-    // Check if user is admin or assigned developer
-    const isAdmin = profile.role === "admin";
-    const isAssignedDeveloper = project.assigned_developer_id === user.id;
-
-    if (!isAdmin && !isAssignedDeveloper) {
-      return NextResponse.json({ error: "Forbidden - internal messages are for admins and assigned developers only" }, { status: 403 });
-    }
-
-    // Fetch internal messages
-    const { data: messages, error } = await supabase
+    const { data: messages, error } = await dataClient
       .from("internal_team_messages")
       .select("*")
       .eq("project_id", id)
       .order("created_at", { ascending: true });
+    if (error) dbError("internal-messages/get", error);
 
-    if (error) throw error;
+    const names = await loadProfileNames(
+      dataClient,
+      Array.from(new Set((messages ?? []).map((m: { sender_id: string }) => m.sender_id))),
+    );
 
-    return NextResponse.json({ success: true, messages });
-  } catch (error) {
-    return dbError("internal-messages/get", error as { message?: string; code?: string });
-  }
-}
+    return NextResponse.json({
+      success: true,
+      messages: (messages ?? []).map((m: {
+        id: string;
+        project_id: string;
+        sender_id: string;
+        recipient_role: string;
+        content: string;
+        created_at: string;
+      }) => ({
+        ...m,
+        sender_name: names.get(m.sender_id) ?? (m.recipient_role === "admin" ? "Developer" : "Admin"),
+      })),
+    });
+  },
+);
 
-// POST: Send internal team message
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const supabase = await createSupabaseServerClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-    }
-
+export const POST = route(
+  async (request: Request, { params }: { params: Promise<{ id: string }> }) => {
     const { id } = await params;
+    uuidParam(id, "project ID");
 
-    // Get profile
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, role, full_name")
-      .eq("id", user.id)
-      .single();
-
-    if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
-    }
-
-    // Check if user is admin or assigned developer
-    const { data: project, error: projError } = await supabase
+    const { ctx, dataClient, isAdmin } = await getInternalContext(request);
+    const { data: project, error: projectError } = await dataClient
       .from("projects")
-      .select("user_id, assigned_developer_id")
+      .select("assigned_developer_id")
       .eq("id", id)
       .maybeSingle();
+    if (projectError) dbError("internal-messages/project", projectError);
+    if (!project) throw new ApiError(404, "NOT_FOUND", "Project not found.");
 
-    if (projError || !project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    if (!isAdmin && project.assigned_developer_id !== ctx.user.id) {
+      throw new ApiError(403, "FORBIDDEN", "This project is not assigned to your developer team.");
     }
 
-    const isAdmin = profile.role === "admin";
-    const isAssignedDeveloper = project.assigned_developer_id === user.id;
+    const validation = await parseJson(request, messageSchema);
+    const recipientRole = isAdmin ? "developer" : "admin";
 
-    if (!isAdmin && !isAssignedDeveloper) {
-      return NextResponse.json({ error: "Forbidden - internal messages are for admins and assigned developers only" }, { status: 403 });
-    }
-
-    // Parse message content
-    const body = await request.json();
-    const validation = messageSchema.safeParse(body);
-    if (!validation.success) {
-      return NextResponse.json({ error: validation.error.issues[0].message }, { status: 400 });
-    }
-
-    const { content } = validation.data;
-
-    // Insert internal message
-    const { data, error } = await supabase
+    const { data, error } = await dataClient
       .from("internal_team_messages")
       .insert({
         project_id: id,
-        sender_id: user.id,
-        recipient_role: profile.role,
-        content,
+        sender_id: ctx.user.id,
+        recipient_role: recipientRole,
+        content: validation.content,
       })
       .select()
       .single();
+    if (error) dbError("internal-messages/post", error);
 
-    if (error) throw error;
-
-    // Notify the other party (admin or developer)
-    const recipientRole = isAdmin ? "developer" : "admin";
-    try {
-      await supabase.rpc("append_audit_event", {
-        p_project_id: id,
-        p_event_type: "internal_message",
-        p_title: "Internal message",
-        p_detail: `Message from ${profile.full_name ?? "Unknown"} to ${recipientRole}`,
-        p_metadata: { message_id: data.id, sender_role: profile.role, recipientRole: recipientRole },
-      });
-    } catch (e) {
-      // Non-critical - continue
-    }
-
-    return NextResponse.json({ success: true, message: data });
-  } catch (error) {
-    return dbError("internal-messages/post", error as { message?: string; code?: string });
-  }
-}
+    return NextResponse.json({
+      success: true,
+      message: {
+        ...data,
+        sender_name: isAdmin ? "Admin" : ctx.profile.full_name || "Developer",
+      },
+    });
+  },
+);

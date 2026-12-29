@@ -1,9 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   AiError,
+  agentStageLabel,
   createGeminiClient,
   type StructuredAiClient,
 } from "@/lib/ai/ai-client";
+import { ApiError } from "@/lib/server/api";
 import {
   runAnalysisPipeline,
   type AnalysisPipelineInput,
@@ -27,15 +29,25 @@ export async function runAnalysisForProject(args: {
   const { supabase, projectId, input } = args;
   const client = args.client ?? createGeminiClient();
 
-  const { error: analyzingError } = await supabase
+  const { data: claimedRows, error: analyzingError } = await supabase
     .from("projects")
     .update({ status: "analyzing" })
     .eq("id", projectId)
-    .eq("status", "draft");
-  // A project already in analyzing is also valid. Only a real database error
-  // should stop the run.
+    .eq("status", "draft")
+    .select("id");
   if (analyzingError) {
     dbError("projects.analyzing", analyzingError);
+  }
+  if (!claimedRows || claimedRows.length === 0) {
+    const { data: current } = await supabase
+      .from("projects")
+      .select("status")
+      .eq("id", projectId)
+      .maybeSingle();
+    if (current?.status === "analyzing") {
+      throw new ApiError(409, "CONFLICT", "Analysis is already running for this project.");
+    }
+    throw new ApiError(409, "CONFLICT", "Only draft projects can be analyzed.");
   }
 
   const tracedClient: StructuredAiClient = {
@@ -136,11 +148,18 @@ export async function runAnalysisForProject(args: {
         }),
       );
     }
+    const failedStage = error instanceof AiError ? error.stage : undefined;
+    const completedStages = error instanceof AiError ? (error.completedStages ?? []) : [];
     await appendAudit(supabase, {
       projectId,
       eventType: "analysis_failed",
-      title: "Analysis failed",
-      detail: "The AI analysis could not be completed. The project was kept as a draft.",
+      title: failedStage
+        ? `${agentStageLabel(failedStage)} agent failed`
+        : "Analysis failed",
+      detail: failedStage
+        ? `The ${agentStageLabel(failedStage)} agent could not finish. ${completedStages.length} of 4 analysis stages completed. The project was kept as a draft.`
+        : "The AI analysis could not be completed. The project was kept as a draft.",
+      metadata: { stage: failedStage ?? null, completedStages },
     });
     throw error;
   }

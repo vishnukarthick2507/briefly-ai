@@ -213,19 +213,19 @@ export function LandingPage() {
                   href="/projects/new"
                   className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                 >
-                  Start Building
+                  Start a project – no sign-up
                   <ArrowRight className="size-4" aria-hidden />
                 </Link>
-                <a
-                  href="#workflow"
+                <Link
+                  href="/demo"
                   className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
                 >
-                  Explore Workflow
-                  <ArrowDown className="size-4 text-slate-400" aria-hidden />
-                </a>
+                  Open the sample project
+                </Link>
               </div>
               <p className="mt-4 text-xs text-slate-500">
-                Free to explore. The demo runs entirely in your browser.
+                No account and no password. Your idea goes through the six agents, or you can read a
+                finished sample first.
               </p>
 
               <div className="mx-auto mt-10 flex max-w-2xl flex-col items-center justify-center gap-3 border-t border-white/[0.06] pt-7 text-[13px] text-slate-400 sm:flex-row sm:gap-8">
@@ -263,6 +263,43 @@ export function LandingPage() {
           </div>
         </section>
 
+        {/* ------------------------------- About ------------------------------- */}
+        <section id="about" className="scroll-mt-20 border-t border-white/[0.06] py-24 sm:py-28">
+          <div className="mx-auto max-w-7xl px-5 sm:px-8">
+            {/* The banner is an animated SVG, which next/image does not optimise. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/briefly-banner.svg"
+              width={1280}
+              height={440}
+              alt="A client message being marked up: confirmed, unclear and missing details are labelled one by one."
+              className="h-auto w-full"
+            />
+            <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:gap-16">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-300/80">
+                  About
+                </p>
+                <h2 className="mt-4 text-balance text-3xl font-semibold tracking-[-0.035em] text-white sm:text-4xl">
+                  Built for the moment before the work starts.
+                </h2>
+              </div>
+              <div className="space-y-5 text-[15px] leading-7 text-slate-400">
+                <p>
+                  Freelancers and small teams often get a project as a short chat message or
+                  email. The pages, the deadline and the definition of done are missing, and
+                  both sides fill the gaps with different guesses.
+                </p>
+                <p>
+                  Briefly AI reads that message, quotes what the client really said, and marks
+                  what is unclear or missing. The client answers a short list of questions, a
+                  person approves each requirement, and the team receives a brief it can build from.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* ------------------------------ Workflow ----------------------------- */}
         <section id="workflow" className="relative scroll-mt-20 border-t border-white/[0.06] py-24 sm:py-28">
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
@@ -280,11 +317,11 @@ export function LandingPage() {
                 </p>
                 <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                   <Link href="/projects/new" className={buttonStyles("primary", "md")}>
-                    Try the workflow
+                    Start a project
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
-                  <Link href="/dashboard" className={buttonStyles("secondary", "md")}>
-                    Open demo workspace
+                  <Link href="/demo" className={buttonStyles("secondary", "md")}>
+                    Try the demo
                   </Link>
                 </div>
               </div>
@@ -603,18 +640,18 @@ export function LandingPage() {
                     href="/projects/new"
                     className={buttonStyles("primary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Start Building
+                    Start a project
                     <ArrowRight className="size-4" aria-hidden />
                   </Link>
                   <Link
-                    href="/dashboard"
+                    href="/demo"
                     className={buttonStyles("secondary", "lg", "w-full px-6 sm:w-auto")}
                   >
-                    Open demo workspace
+                    Open the demo
                   </Link>
                 </div>
                 <p className="mt-4 text-xs text-slate-500">
-                  No account needed for the demo. Your data stays in this browser.
+                  No account needed. Start with your idea, or explore the read-only demo first.
                 </p>
               </div>
             </div>
@@ -625,6 +662,15 @@ export function LandingPage() {
       {/* -------------------------------- Footer ------------------------------- */}
       <footer className="border-t border-white/[0.06] bg-[#05060e]">
         <div className="mx-auto max-w-7xl px-5 py-14 sm:px-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/briefly-footer.svg"
+            width={1280}
+            height={244}
+            loading="lazy"
+            alt="Request, requirements, questions, review, brief: clear before you build."
+            className="mb-14 h-auto w-full"
+          />
           <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
             <div>
               <Logo />
@@ -649,18 +695,13 @@ export function LandingPage() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dashboard" className="text-slate-400 transition hover:text-white">
+                  <Link href="/demo" className="text-slate-400 transition hover:text-white">
                     Demo workspace
                   </Link>
                 </li>
                 <li>
-                  <Link href="/login" className="text-slate-400 transition hover:text-white">
-                    Sign in
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/signup" className="text-slate-400 transition hover:text-white">
-                    Create an account
+                  <Link href="/admin" className="text-slate-400 transition hover:text-white">
+                    Admin portal
                   </Link>
                 </li>
               </ul>

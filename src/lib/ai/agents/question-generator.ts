@@ -17,7 +17,7 @@ export const questionGeneratorAgent = {
     },
   ): Promise<QuestionOutput> {
     const prompt = [
-      promptData("client_input", input.clientInput, 5000),
+      promptData("project_context", input.clientInput, 8000),
       promptData("requirements_json", JSON.stringify(input.requirements), 7000),
       promptData("classifications_json", JSON.stringify(input.classifications), 3000),
       promptData("gaps_json", JSON.stringify(input.gaps), 4000),

@@ -1,6 +1,6 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError } from "@/lib/server/api";
 import { createGeminiClient, AiError } from "@/lib/ai/ai-client";
 import { answerValidationAgent } from "@/lib/ai/agents/answer-validator";
 import { planAnswerEffects } from "@/lib/workflow/orchestrator";
@@ -29,7 +29,7 @@ export const maxDuration = 60;
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   await enforceRateLimit(ctx.user.id, "answer", AI_RATE_LIMITS.answer, {
     ip: getClientIp(request),
   });
@@ -69,6 +69,12 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
         question: question.question,
         answerStatus: body.answerStatus,
         answer: body.answer ?? null,
+        projectContext: [
+          `Project title: ${project.title}`,
+          `Short description: ${project.description}`,
+          `Industry: ${project.industry}`,
+          `Initial client idea:\n${project.initialIdea}`,
+        ].join("\n"),
         linkedRequirement: linkedRequirement
           ? {
               code: linkedRequirement.code,

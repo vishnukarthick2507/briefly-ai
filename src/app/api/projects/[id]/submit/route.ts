@@ -1,12 +1,13 @@
 import { requireProjectAccess, loadProject, loadProfileNames, assertCanEdit } from "@/lib/server/project-repo";
 import { NextResponse } from "next/server";
-import { route, parseJson, requireUser, dbError, ApiError } from "@/lib/server/api";
+import { route, parseJson, requireCustomer, dbError, ApiError } from "@/lib/server/api";
 import { submitProjectSchema } from "@/lib/workflow/schemas";
 import { notifyProjectSubmitted } from "@/lib/server/notifications";
+import { createInAppNotification } from "@/lib/server/in-app-notifications";
 
 export const POST = route(async (request: Request, context: { params: Promise<{ id: string }> }) => {
   const { id } = await context.params;
-  const ctx = await requireUser();
+  const ctx = await requireCustomer();
   const access = await requireProjectAccess(ctx.supabase, id, ctx.profile);
   assertCanEdit(access);
 
@@ -37,6 +38,16 @@ export const POST = route(async (request: Request, context: { params: Promise<{ 
       developerId: access.row.assigned_developer_id,
       submissionId,
       submissionVersion: submittedObj.submissionVersion ?? updatedProject.submission?.briefVersion ?? 1,
+    });
+    await createInAppNotification({
+      recipientId: access.row.user_id,
+      projectId: id,
+      type: "new_project",
+      eventType: "project_submitted",
+      title: `Project submitted: ${updatedProject.title}`,
+      detail: "Your project brief has been submitted for admin review.",
+      href: `/projects/${id}`,
+      dedupeKey: `submission:${submissionId}:submitted`,
     });
   }
 

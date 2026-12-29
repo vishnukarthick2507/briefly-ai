@@ -17,12 +17,16 @@ Never silently overwrite an approved requirement. If an answer would change an a
       question: string;
       answerStatus: string;
       answer: string | null;
+      projectContext?: string;
       linkedRequirement: Record<string, unknown> | null;
       relatedRequirements: Array<Record<string, unknown>>;
       previousAnswers: Array<{ question: string; answer: string }>;
     },
   ): Promise<AnswerValidationOutput> {
     const prompt = [
+      ...(input.projectContext
+        ? [promptData("project_context", input.projectContext, 4000)]
+        : []),
       promptData("question", input.question, 600),
       promptData("answer_status", input.answerStatus, 40),
       promptData("client_answer", input.answer ?? "(no answer given)", 3000),

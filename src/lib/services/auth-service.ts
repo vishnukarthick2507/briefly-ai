@@ -1,4 +1,3 @@
-import { titleFromEmail } from "@/lib/utils";
 import { isDemoMode } from "@/lib/config";
 import type { UserRole } from "@/types";
 
@@ -9,14 +8,8 @@ export interface AuthUser {
   phone?: string;
   company?: string;
   role?: UserRole;
-}
-
-export interface SignUpInput {
-  name: string;
-  email: string;
-  phone?: string;
-  company?: string;
-  password: string;
+  /** True for the invisible guest session used by public customers. */
+  isAnonymous?: boolean;
 }
 
 export type AuthErrorCode =
@@ -36,21 +29,15 @@ export class AuthError extends Error {
   }
 }
 
-export interface SignUpResult {
-  user: AuthUser;
-  needsEmailConfirmation: boolean;
-}
-
+/**
+ * Nobody signs up or signs in. The server creates and refreshes an invisible
+ * guest session, and this service only ends it.
+ */
 export interface AuthService {
-  signInWithPassword(input: { email: string; password: string }): Promise<AuthUser>;
-  signUpWithPassword(input: SignUpInput): Promise<SignUpResult>;
   signOut(): Promise<void>;
-  resendVerification(email: string): Promise<string>;
-  requestPasswordReset(email: string): Promise<string>;
-  updatePassword(password: string): Promise<void>;
 }
 
-// ---------- Demo implementation (unchanged behavior) ----------
+// ---------- Demo implementation (local fallback) ----------
 const SESSION_STORAGE_KEY = "briefly-ai:demo-user:v1";
 
 export const DEFAULT_DEMO_USER: AuthUser = {
@@ -78,15 +65,6 @@ function readStoredUser(): AuthUser | null {
     return isAuthUser(parsed) ? parsed : null;
   } catch {
     return null;
-  }
-}
-
-function writeStoredUser(user: AuthUser): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(user));
-  } catch {
-    // ignore
   }
 }
 
@@ -129,57 +107,14 @@ function wait(ms: number): Promise<void> {
 }
 
 const demoAuthService: AuthService = {
-  async signInWithPassword(input) {
-    await wait(800);
-    const email = input.email.trim().toLowerCase();
-    if (input.password.length < 6) {
-      throw new AuthError("Use a password with at least 6 characters.", "invalid_credentials");
-    }
-    const existing = readStoredUser();
-    const user: AuthUser =
-      existing && existing.email === email
-        ? existing
-        : { id: `demo-${email}`, name: titleFromEmail(email), email, role: "client" };
-    writeStoredUser(user);
-    publishUser(user);
-    return user;
-  },
-  async signUpWithPassword(input) {
-    await wait(900);
-    const user: AuthUser = {
-      id: `demo-${input.email.trim().toLowerCase()}`,
-      name: input.name.trim(),
-      email: input.email.trim().toLowerCase(),
-      phone: input.phone?.trim() || "",
-      company: input.company?.trim() || "",
-      role: "client",
-    };
-    writeStoredUser(user);
-    publishUser(user);
-    return { user, needsEmailConfirmation: false };
-  },
   async signOut() {
-    await wait(220);
+    await wait(120);
     clearStoredUser();
     publishUser(DEFAULT_DEMO_USER);
-  },
-  async resendVerification() {
-    await wait(300);
-    return "Demo mode does not send email.";
-  },
-  async requestPasswordReset() {
-    await wait(300);
-    throw new AuthError("Password reset is not available in demo mode.", "not_configured");
-  },
-  async updatePassword() {
-    await wait(300);
-    throw new AuthError("Password update is not available in demo mode.", "not_configured");
   },
 };
 
 // ---------- Server-session implementation ----------
-// The browser never holds a Supabase session directly. Calls go to same-origin
-// route handlers; the server sets HTTP-only cookies via @supabase/ssr.
 interface ApiEnvelope<T> {
   success: boolean;
   data: T;
@@ -244,57 +179,12 @@ if (!isDemoMode && typeof window !== "undefined") {
 }
 
 const serverAuthService: AuthService = {
-  async signInWithPassword(input) {
-    const data = await authFetch<{ user: AuthUser }>("/api/auth/login", {
-      method: "POST",
-      json: { email: input.email.trim(), password: input.password },
-    });
-    publishUser(data.user);
-    return data.user;
-  },
-  async signUpWithPassword(input) {
-    const data = await authFetch<{ user: AuthUser; needsEmailConfirmation: boolean }>(
-      "/api/auth/signup",
-      {
-        method: "POST",
-        json: {
-          name: input.name.trim(),
-          email: input.email.trim(),
-          phone: input.phone?.trim() || "",
-          company: input.company?.trim() || "",
-          password: input.password,
-        },
-      },
-    );
-    if (!data.needsEmailConfirmation) publishUser(data.user);
-    return data;
-  },
   async signOut() {
     try {
       await authFetch<{ signedOut: boolean }>("/api/auth/logout", { method: "POST", json: {} });
     } finally {
       publishUser(null);
     }
-  },
-  async resendVerification(email: string) {
-    const data = await authFetch<{ message: string }>("/api/auth/resend-verification", {
-      method: "POST",
-      json: { email: email.trim() },
-    });
-    return data.message;
-  },
-  async requestPasswordReset(email: string) {
-    const data = await authFetch<{ message: string }>("/api/auth/password-reset", {
-      method: "POST",
-      json: { email: email.trim() },
-    });
-    return data.message;
-  },
-  async updatePassword(password: string) {
-    await authFetch<{ updated: boolean }>("/api/auth/update-password", {
-      method: "POST",
-      json: { password },
-    });
   },
 };
 

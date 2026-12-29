@@ -20,13 +20,14 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { isDemoMode } from "@/lib/config";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton } from "@/components/ui/skeleton";
-import { useProjects } from "@/lib/providers/project-provider";
+import { useProject } from "@/lib/hooks/use-project";
 import { cn, formatLongDate } from "@/lib/utils";
 import type { ActivityEvent, ActivityType } from "@/types";
 
@@ -174,12 +175,11 @@ function matchesFilter(event: ActivityEvent, filter: FilterValue): boolean {
 
 export function ActivityView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
   const [filter, setFilter] = useState<FilterValue>("all");
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === params.id);
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const events = [...project.activity].sort(

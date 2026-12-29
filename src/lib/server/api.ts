@@ -1,7 +1,10 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { AiError } from "@/lib/ai/ai-client";
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+import { AiError, agentStageLabel } from "@/lib/ai/ai-client";
+import { isDemoDeveloperEmail } from "@/lib/developer-teams";
+import { maskContactDetails } from "@/lib/server/privacy";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { UserRole } from "@/types";
 
@@ -81,7 +84,7 @@ export function errorResponse(error: unknown): NextResponse {
           : error.code === "quota"
             ? 429
             : 502;
-    const message =
+    const baseMessage =
       error.code === "not_configured"
         ? error.message
         : error.code === "timeout"
@@ -89,13 +92,26 @@ export function errorResponse(error: unknown): NextResponse {
           : error.code === "quota"
             ? "The AI provider is busy or the quota is exhausted. Wait a moment and try again."
             : "The AI provider returned an unusable response. No changes were saved. Please try again.";
+    const message = error.stage
+      ? `${agentStageLabel(error.stage)} agent failed. ${baseMessage}`
+      : baseMessage;
+    const details = error.stage
+      ? { stage: error.stage, completedStages: error.completedStages ?? [] }
+      : undefined;
     console.error(
-      JSON.stringify({ scope: "api", error: "ai", code: error.code, message: error.message.slice(0, 300) }),
+      JSON.stringify({
+        scope: "api",
+        error: "ai",
+        code: error.code,
+        stage: error.stage ?? null,
+        completedStages: error.completedStages ?? [],
+        message: error.message.slice(0, 300),
+      }),
     );
     if (error.code === "quota") {
-      return jsonError(429, "RATE_LIMITED", message);
+      return jsonError(429, "RATE_LIMITED", message, details);
     }
-    return jsonError(status, "AI_PROVIDER_ERROR", message);
+    return jsonError(status, "AI_PROVIDER_ERROR", message, details);
   }
   console.error(
     JSON.stringify({
@@ -107,17 +123,39 @@ export function errorResponse(error: unknown): NextResponse {
   return jsonError(500, "INTERNAL_ERROR", "Something went wrong. Please try again.");
 }
 
-/** Wraps a Route Handler so every error becomes the standard JSON envelope. */
+/** Per-request flag set by requireAdmin when the caller is not a real administrator. */
+const requestPrivacy = new AsyncLocalStorage<{ maskContacts: boolean }>();
+
+/** True when this response must not contain email addresses or phone numbers. */
+export function shouldMaskContacts(): boolean {
+  return requestPrivacy.getStore()?.maskContacts ?? false;
+}
+
+async function withoutContactDetails(response: NextResponse): Promise<NextResponse> {
+  if (!shouldMaskContacts() || !response.headers.get("content-type")?.includes("application/json")) {
+    return response;
+  }
+  return NextResponse.json(maskContactDetails(await response.json()), {
+    status: response.status,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Wraps a Route Handler so every error becomes the standard JSON envelope, and
+ * so public admin responses leave the server without contact details.
+ */
 export function route<Args extends unknown[]>(
   handler: (...args: Args) => Promise<NextResponse>,
 ): (...args: Args) => Promise<NextResponse> {
-  return async (...args: Args) => {
-    try {
-      return await handler(...args);
-    } catch (error) {
-      return errorResponse(error);
-    }
-  };
+  return (...args: Args) =>
+    requestPrivacy.run({ maskContacts: false }, async () => {
+      try {
+        return await withoutContactDetails(await handler(...args));
+      } catch (error) {
+        return errorResponse(error);
+      }
+    });
 }
 
 export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
@@ -153,6 +191,8 @@ export interface AuthContext {
   supabase: SupabaseClient;
   user: User;
   profile: Profile;
+  /** True for invisible guest sessions created for public customers. */
+  isAnonymous: boolean;
 }
 
 export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
@@ -167,14 +207,12 @@ export async function getSupabaseOrThrow(): Promise<SupabaseClient> {
   }
 }
 
-/** Derives the user and role from the verified server-side session. */
-export async function requireUser(): Promise<AuthContext> {
-  const supabase = await getSupabaseOrThrow();
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
-  }
-  const user = data.user;
+function isAnonymousUser(user: User): boolean {
+  return (user as User & { is_anonymous?: boolean }).is_anonymous === true || !user.email;
+}
+
+async function loadAuthContext(supabase: SupabaseClient, user: User): Promise<AuthContext> {
+  const isAnonymous = isAnonymousUser(user);
   const { data: profileRow } = await supabase
     .from("profiles")
     .select("id, full_name, email, role")
@@ -184,7 +222,7 @@ export async function requireUser(): Promise<AuthContext> {
   const fallbackName =
     (typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name) ||
     (typeof user.user_metadata?.name === "string" && user.user_metadata.name) ||
-    (user.email ?? "User").split("@")[0];
+    (isAnonymous ? "Guest user" : (user.email ?? "User").split("@")[0]);
 
   const profile: Profile = profileRow
     ? {
@@ -200,7 +238,54 @@ export async function requireUser(): Promise<AuthContext> {
         role: "client",
       };
 
-  return { supabase, user, profile };
+  // Anyone can open a built-in team with one click, so treat those sessions as public.
+  const store = requestPrivacy.getStore();
+  if (store && isDemoDeveloperEmail(user.email)) store.maskContacts = true;
+
+  return { supabase, user, profile, isAnonymous };
+}
+
+/** Derives the user and role from the verified server-side session. */
+export async function requireUser(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow();
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new ApiError(401, "UNAUTHENTICATED", "Sign in to continue.");
+  }
+  return loadAuthContext(supabase, data.user);
+}
+
+/**
+ * Resolves the customer context without asking for an account. If the visitor
+ * has no session yet, an invisible guest session is created. The guest user
+ * has role "client" and every query still runs under Row Level Security, so
+ * one guest can never see another guest's projects.
+ */
+export async function requireCustomer(): Promise<AuthContext> {
+  const supabase = await getSupabaseOrThrow();
+  const { data, error } = await supabase.auth.getUser();
+  if (!error && data.user) {
+    return loadAuthContext(supabase, data.user);
+  }
+
+  const { data: guestData, error: guestError } = await supabase.auth.signInAnonymously({
+    options: { data: { full_name: "Guest user" } },
+  });
+  if (guestError || !guestData.user) {
+    console.error(
+      JSON.stringify({
+        scope: "auth",
+        error: "anonymous_sign_in_failed",
+        message: (guestError?.message ?? "no user returned").slice(0, 200),
+      }),
+    );
+    throw new ApiError(
+      503,
+      "CONFIGURATION_ERROR",
+      "Guest sessions are not enabled on this Supabase project. Enable anonymous sign-ins in Supabase Auth settings.",
+    );
+  }
+  return loadAuthContext(supabase, guestData.user);
 }
 
 export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
@@ -210,11 +295,47 @@ export function requireRole(ctx: AuthContext, roles: UserRole[]): void {
 }
 
 export function requireDeveloper(ctx: AuthContext): void {
+  if (ctx.isAnonymous) {
+    throw new ApiError(403, "FORBIDDEN", "You do not have permission to do that.");
+  }
   requireRole(ctx, ["developer", "admin"]);
 }
 
+/**
+ * Public admin access for the hackathon deployment.
+ *
+ * The dashboard itself stays unchanged. Admin API handlers switch to a
+ * server-only Supabase service client after this explicit guard is called.
+ * The service-role secret is never sent to the browser.
+ *
+ * WARNING: this intentionally makes admin APIs callable by anyone, because the
+ * hackathon asks for a site without logins. Contact details are therefore
+ * masked for everyone except a signed-in administrator, and account changes
+ * use requireSignedInAdmin instead.
+ */
 export function requireAdmin(ctx: AuthContext): void {
-  requireRole(ctx, ["admin"]);
+  const store = requestPrivacy.getStore();
+  if (store && ctx.profile.role !== "admin") store.maskContacts = true;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceRoleKey) {
+    throw new ApiError(
+      503,
+      "CONFIGURATION_ERROR",
+      "Public admin access is not configured. Set SUPABASE_SERVICE_ROLE_KEY on the server.",
+    );
+  }
+  ctx.supabase = createClient(url, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+/** For changes that must never be public, such as granting roles. */
+export function requireSignedInAdmin(ctx: AuthContext): void {
+  if (ctx.isAnonymous || ctx.profile.role !== "admin") {
+    throw new ApiError(403, "FORBIDDEN", "Roles are locked in the public admin view. Sign in as an administrator to change them.");
+  }
+  requireAdmin(ctx);
 }
 
 /** Map a database failure to an ApiError without leaking database internals. */
@@ -265,10 +386,21 @@ export async function appendAudit(
     p_metadata: input.metadata ?? {},
   });
   if (error) {
-    // Audit failures should not hide a completed business action, but must be logged.
-    console.error(
-      JSON.stringify({ scope: "audit", error: error.message.slice(0, 200), event: input.eventType }),
-    );
+    // Service-role calls have NULL auth.uid(); fall back to a direct insert so
+    // audit history is reliably preserved for admin/developer actions.
+    const { error: insertError } = await supabase.from("audit_events").insert({
+      project_id: input.projectId,
+      event_type: input.eventType,
+      title: input.title,
+      detail: input.detail ?? "",
+      metadata: input.metadata ?? {},
+      actor_role: "admin",
+    });
+    if (insertError) {
+      console.error(
+        JSON.stringify({ scope: "audit", error: insertError.message.slice(0, 200), event: input.eventType }),
+      );
+    }
   }
 }
 

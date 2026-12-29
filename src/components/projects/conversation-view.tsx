@@ -1,663 +1,550 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
-import { LucideIcon } from "lucide-react";
-import {
-  MessageCircleQuestion,
-  Send,
-  Loader2,
-  ShieldAlert,
-  UserCheck,
-  UserX,
-} from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Code2, Loader2, Send, ShieldCheck, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, SectionHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
-import { useProjects } from "@/lib/providers/project-provider";
-import { usePathname, useSearchParams } from "next/navigation";
+import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
+import { useProject } from "@/lib/hooks/use-project";
 
-// Message role types
 type MessageRole = "client" | "admin" | "developer" | "ai";
 
-// Message interface
 interface Message {
+  id: string;
+  role: MessageRole;
+  senderId?: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+  read: boolean;
+  deliveryState?: "sending" | "sent" | "failed";
+}
+
+interface ProjectMessageRow {
+  id: string;
+  project_id: string;
+  sender_id: string;
+  role: "client" | "admin" | "developer";
+  sender_name?: string;
+  content: string;
+  created_at: string;
+}
+
+interface DemoMessage {
   id: string;
   role: MessageRole;
   senderName: string;
   content: string;
   createdAt: string;
-  read: boolean;
 }
 
-// Conversation view props
 interface ConversationViewProps {
   projectId: string;
+  projectTitle?: string;
+  assignedDeveloperName?: string | null;
+  assignedDeveloperId?: string | null;
+  readOnly?: boolean;
+  demoMessages?: DemoMessage[];
+  adminMode?: boolean;
+  /** True when mounted in the authenticated Developer Portal outside client ProjectProvider. */
+  externalAccess?: boolean;
+}
+
+function RoleIcon({ role }: { role: MessageRole }) {
+  if (role === "admin") return <ShieldCheck className="size-3.5 text-violet-300" aria-hidden />;
+  if (role === "developer") return <Code2 className="size-3.5 text-emerald-300" aria-hidden />;
+  return <User className="size-3.5 text-sky-300" aria-hidden />;
+}
+
+function roleBadgeTone(role: MessageRole): "violet" | "green" | "sky" | "neutral" {
+  if (role === "admin") return "violet";
+  if (role === "developer") return "green";
+  if (role === "client") return "sky";
+  return "neutral";
+}
+
+function roleLabel(role: MessageRole): string {
+  if (role === "admin") return "Admin";
+  if (role === "developer") return "Developer";
+  if (role === "client") return "Client";
+  return "Briefly AI";
 }
 
 function MessageBubble({
   message,
-  currentUserRole,
   isCurrentUser,
+  onRetry,
 }: {
   message: Message;
-  currentUserRole: string;
   isCurrentUser: boolean;
+  onRetry?: (message: Message) => void;
 }) {
   return (
     <div
-      key={message.id}
       className={cn(
-        "flex items-start gap-3 rounded-xl p-4 mb-2",
-        "transition-all duration-200",
-        isCurrentUser ? "ml-auto" : "mr-auto"
+        "flex flex-col max-w-[85%] rounded-2xl border p-3.5 transition",
+        message.deliveryState === "failed"
+          ? "ml-auto border-rose-400/40 bg-rose-500/10"
+          : isCurrentUser
+            ? "ml-auto border-violet-400/30 bg-violet-500/15"
+            : message.role === "developer"
+              ? "mr-auto border-emerald-400/20 bg-emerald-500/[0.08]"
+              : message.role === "admin"
+                ? "mr-auto border-violet-400/20 bg-white/[0.04]"
+                : "mr-auto border-sky-400/20 bg-sky-500/[0.08]",
       )}
     >
-      <div className="flex-shrink-0">
-        <Badge
-          tone={message.role === "admin" ? "violet" : message.role === "developer" ? "violet" : "amber"}
-          className="size-3"
+      <div className="flex flex-wrap items-center gap-2">
+        <RoleIcon role={message.role} />
+        <span className="text-xs font-semibold text-white">{message.senderName}</span>
+        <Badge tone={roleBadgeTone(message.role)}>{roleLabel(message.role)}</Badge>
+        <span
+          className="text-[10px] text-slate-400"
+          // The server cannot know the reader's time zone, so the browser sets this text.
+          suppressHydrationWarning
         >
-          {message.role === "admin"
-            ? <UserCheck className="size-3" aria-hidden />
-            : message.role === "developer"
-              ? <UserCheck className="size-3" aria-hidden />
-              : message.role === "client"
-                ? <MessageCircleQuestion className="size-3" aria-hidden />
-                : <MessageCircleQuestion className="size-3" aria-hidden />}
-        </Badge>
+          {new Date(message.createdAt).toLocaleString([], {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </span>
       </div>
-      <div className="flex-1 min-w-0">
-        <p className={cn("text-sm font-medium", message.role === "client" ? "text-slate-900" : message.role === "admin" ? "text-white" : message.role === "developer" ? "text-white" : "text-slate-900")}>
-          {message.senderName}
-        </p>
-        <p className={cn("mt-1 text-[12px] leading-relaxed", message.role === "client" ? "text-slate-500/70" : message.role === "admin" ? "text-white/80" : message.role === "developer" ? "text-white/80" : "text-slate-400/80")}>
-          {message.content}
-        </p>
-        <p className={cn("mt-1 text-[10px]", message.role === "client" ? "text-slate-500/70" : message.role === "admin" ? "text-violet-300/70" : message.role === "developer" ? "text-violet-300/70" : "text-slate-400/60")}>
-          {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-        </p>
-      </div>
+      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-100">
+        {message.content}
+      </p>
+      {message.deliveryState === "sending" ? (
+        <span className="mt-1.5 text-[10px] text-slate-400">Sending…</span>
+      ) : message.deliveryState === "failed" ? (
+        <div className="mt-1.5 flex items-center gap-2 text-[11px] text-rose-300">
+          <span>Failed to send</span>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={() => onRetry(message)}
+              className="underline hover:text-rose-200"
+            >
+              Retry
+            </button>
+          ) : null}
+        </div>
+      ) : isCurrentUser ? (
+        <span className="mt-1 text-right text-[10px] text-slate-400/80">Sent</span>
+      ) : null}
     </div>
   );
 }
 
-export function ConversationView({ projectId }: ConversationViewProps) {
-  const { ready, projects } = useProjects();
-  const project = projects.find((p) => p.id === projectId);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+export function ConversationView({
+  projectId,
+  projectTitle,
+  assignedDeveloperName,
+  assignedDeveloperId,
+  readOnly,
+  demoMessages,
+  adminMode = false,
+  externalAccess = false,
+}: ConversationViewProps) {
+  const { project, ready, error, reload } = useProject(
+    demoMessages || adminMode || externalAccess ? null : projectId,
+  );
+  const canLoadConversation = adminMode || externalAccess || Boolean(project);
+  const resolvedTitle = projectTitle ?? project?.title;
+  const [resolvedDevName, setResolvedDevName] = useState<string | null>(
+    assignedDeveloperName ?? project?.assignedDeveloperName ?? null,
+  );
+  void assignedDeveloperId;
   const { toast } = useToast();
 
-  // Message state
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<Message[]>(() =>
+    demoMessages && demoMessages.length > 0
+      ? demoMessages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          senderId: undefined,
+          senderName: m.senderName,
+          content: m.content,
+          createdAt: m.createdAt,
+          read: true,
+        }))
+      : [],
+  );
   const [draft, setDraft] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(!(demoMessages && demoMessages.length > 0));
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [readIds, setReadIds] = useState<string[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [hasViewedConversation, setHasViewedConversation] = useState(false);
 
-  // Fetch messages from the real API
-  async function loadMessages() {
-    if (!project) return;
+  const querySuffix = adminMode ? "?admin=1" : "";
 
-    setIsSending(true);
+  function mapRow(row: ProjectMessageRow, viewerId: string | null): Message {
+    const fallbackName =
+      row.role === "admin"
+        ? "Admin team"
+        : row.role === "developer"
+          ? resolvedDevName || "Developer team"
+          : "Client";
+    const senderName =
+      row.sender_id === viewerId
+        ? "You"
+        : row.sender_name || fallbackName;
+    return {
+      id: row.id,
+      role: row.role,
+      senderId: row.sender_id,
+      senderName,
+      content: row.content,
+      createdAt: row.created_at,
+      read: true,
+    };
+  }
 
+  async function fetchMessagesData(): Promise<{
+    messages: ProjectMessageRow[];
+    role: string | null;
+    userId: string | null;
+    assignedDeveloperName: string | null;
+    readMessageIds: string[];
+  }> {
+    const res = await fetch(`/api/projects/${projectId}/messages${querySuffix}`, {
+      cache: "no-store",
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(
+        typeof json?.error === "string"
+          ? json.error
+          : json?.error?.message ?? "Failed to load messages.",
+      );
+    }
+    return {
+      messages: (json.messages ?? []) as ProjectMessageRow[],
+      role: (json.role ?? null) as string | null,
+      userId: (json.userId ?? null) as string | null,
+      assignedDeveloperName: (json.assignedDeveloperName ?? null) as string | null,
+      readMessageIds: (json.readMessageIds ?? []) as string[],
+    };
+  }
+
+  async function loadMessages(scroll = false) {
+    if (!canLoadConversation) return;
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setMessages([]);
-        setIsSending(false);
-        return;
+      const data = await fetchMessagesData();
+      setUserRole(data.role);
+      setCurrentUserId(data.userId);
+      setReadIds(data.readMessageIds);
+      if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
+      setMessages(data.messages.map((row) => mapRow(row, data.userId)));
+      if (scroll) {
+        window.setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+        }, 50);
       }
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-
-      if (!profile) {
-        setMessages([]);
-        setIsSending(false);
-        return;
-      }
-
-      setUserRole(profile.role);
-
-      // Check project access and fetch messages
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) {
-        setMessages([]);
-        setIsSending(false);
-        return;
-      }
-
-      const role = profile.role;
-      let query: any = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
-
-      // Determine what messages user can see based on role
-      if (role === "client") {
-        // Clients can see messages in their project
-        query = query.eq("project_id", projectId);
-      } else if (role === "admin") {
-        // Admins can see all messages in authorized projects
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (isProjectOwner || isProjectAdmin) {
-          // Admins see all messages - no additional filter needed
-        } else {
-          setMessages([]);
-          setIsSending(false);
-          return;
-        }
-      } else if (role === "developer") {
-        // Developers can see messages in assigned projects
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (isAssigned || isProjectAdmin) {
-          // Developers in assigned projects see all messages
-        } else {
-          setMessages([]);
-          setIsSending(false);
-          return;
-        }
-      }
-
-      const { data: apiMessages, error } = await query;
-
-      if (error) throw error;
-
-      setMessages(apiMessages || []);
     } catch (error) {
       console.error("Error loading messages:", error);
-      toast({
-        title: "Error",
-        description: "Failed to load messages. Please try again.",
-        variant: "error",
-      });
-    } finally {
-      setIsSending(false);
-      if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      }
     }
   }
 
-  // Send message via real API
-  async function sendMessage() {
-    if (!draft.trim() || isSending) return;
-
+  async function sendMessage(retryTarget?: Message) {
+    const text = (retryTarget ? retryTarget.content : draft).trim();
+    if (readOnly || !text || isSending) return;
     setIsSending(true);
+    const tempId = retryTarget?.id ?? `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    if (retryTarget) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, deliveryState: "sending" } : m)),
+      );
+    } else {
+      const optimistic: Message = {
+        id: tempId,
+        role: ((userRole as MessageRole) || (adminMode ? "admin" : externalAccess ? "developer" : "client")),
+        senderId: currentUserId ?? undefined,
+        senderName: "You",
+        content: text,
+        createdAt: new Date().toISOString(),
+        read: true,
+        deliveryState: "sending",
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      setDraft("");
+    }
 
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        setIsSending(false);
-        return;
-      }
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-
-      if (!profile) {
-        setIsSending(false);
-        return;
-      }
-
-      // Check project access and sending permission
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) {
-        setIsSending(false);
-        toast({ title: "Error", description: "Project not found", variant: "error" });
-        return;
-      }
-
-      const userRole = profile.role;
-      let canSend = false;
-
-      if (userRole === "client") {
-        // Clients can send messages in their own project
-        canSend = projectData.user_id === user.id;
-      } else if (userRole === "admin") {
-        // Admins can send messages in authorized projects
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        canSend = isProjectOwner || isProjectAdmin;
-      } else if (userRole === "developer") {
-        // Developers can send messages in assigned projects
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        canSend = isAssigned || isProjectAdmin;
-      }
-
-      if (!canSend) {
-        setIsSending(false);
-        toast({ title: "Access denied", description: "You cannot send messages to this project", variant: "error" });
-        return;
-      }
-
-      // Insert message via supabase directly
-      const { error } = await supabase.from("project_messages").insert({
-        project_id: projectId,
-        sender_id: user.id,
-        role: userRole,
-        content: draft,
+      const res = await fetch(`/api/projects/${projectId}/messages${querySuffix}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: text }),
       });
-
-      if (error) throw error;
-
-      // Toast feedback
-      toast({
-        title: "Message sent",
-        description: "Your message has been sent successfully.",
-      });
-
-      // Load updated messages
-      await loadMessages();
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(
+          typeof json?.error === "string"
+            ? json.error
+            : json?.error?.message ?? "Failed to send message.",
+        );
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      await loadMessages(true);
     } catch (error) {
-      console.error("Error sending message:", error);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempId ? { ...m, deliveryState: "failed" } : m)),
+      );
       toast({
-        title: "Error",
-        description: "Failed to send message. Please try again.",
+        title: "Message not sent",
+        description: error instanceof Error ? error.message : "Tap Retry to send again.",
         variant: "error",
       });
     } finally {
       setIsSending(false);
-      if (messagesEndRef.current) {
-        messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
-      }
     }
   }
 
-  // Message fetch function - returns messages array, does not set state
-  async function fetchMessages(): Promise<Message[]> {
-    if (!project) return [];
-
+  async function markMessagesAsRead(
+    messagesList: Message[],
+    viewerId: string | null,
+    existingReadIds: string[],
+  ) {
+    if (!viewerId) return [];
+    const unreadIds = messagesList
+      .filter((m) => m.senderId && m.senderId !== viewerId && !existingReadIds.includes(m.id))
+      .map((m) => m.id);
+    if (unreadIds.length === 0) return [];
     try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return [];
-
-      // Get profile
-      const { data: profile } = await supabase.from("profiles").select("id, role, full_name").eq("id", user.id).single();
-      if (!profile) return [];
-
-      setUserRole(profile.role);
-
-      // Check project access
-      const { data: projectData, error: projError } = await supabase
-        .from("projects")
-        .select("user_id, status, assigned_developer_id")
-        .eq("id", projectId)
-        .maybeSingle();
-
-      if (projError || !projectData) return [];
-
-      const role = profile.role;
-      let query: any = supabase.from("project_messages").select("*").eq("project_id", projectId).order("created_at", { ascending: true });
-
-      // Determine what messages user can see based on role
-      if (role === "client") {
-        query = query.eq("project_id", projectId);
-      } else if (role === "admin") {
-        const isProjectOwner = projectData.user_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (!isProjectOwner && !isProjectAdmin) return [];
-      } else if (role === "developer") {
-        const isAssigned = projectData.assigned_developer_id === user.id;
-        const isProjectAdmin = profile.role === "admin";
-        if (!isAssigned && !isProjectAdmin) return [];
-      }
-
-      const { data: apiMessages, error } = await query;
-      if (error) throw error;
-      return apiMessages || [];
-    } catch (err) {
-      console.error("fetchMessages error:", err);
+      const res = await fetch(`/api/projects/${projectId}/messages/read${querySuffix}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds: unreadIds }),
+      });
+      if (!res.ok) return [];
+      return unreadIds;
+    } catch {
       return [];
     }
   }
 
-  // Mark messages as read when conversation is viewed
-  async function markMessagesAsRead() {
-    try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+  useEffect(() => {
+    let active = true;
+    if (!canLoadConversation || (demoMessages && demoMessages.length > 0)) {
+      const first = window.setTimeout(() => setInitialLoading(false), 0);
+      return () => {
+        active = false;
+        window.clearTimeout(first);
+      };
+    }
 
-      // Get all unread messages for this project
-      const { data: unreadMessages } = await supabase
-        .from("project_messages")
-        .select("id")
-        .eq("project_id", projectId)
-        .neq("sender_id", user.id);
-
-      if (!unreadMessages || unreadMessages.length === 0) return;
-
-      // Mark each as read in message_read_state
-      const readStates = unreadMessages.map((msg: any) => ({
-        project_id: projectId,
-        user_id: user.id,
-        message_id: msg.id,
-        read_at: new Date().toISOString(),
-      }));
-
-      // Insert or update read states
-      for (const state of readStates) {
-        await supabase
-          .from("message_read_state")
-          .upsert(state, { onConflict: "project_id,user_id,message_id" });
+    async function initial() {
+      try {
+        const data = await fetchMessagesData();
+        if (!active) return;
+        setUserRole(data.role);
+        setCurrentUserId(data.userId);
+        setReadIds(data.readMessageIds);
+        if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
+        const mapped = data.messages.map((row) => mapRow(row, data.userId));
+        setMessages(mapped);
+        setUnreadCount(
+          mapped.filter(
+            (m) => m.senderId && m.senderId !== data.userId && !data.readMessageIds.includes(m.id),
+          ).length,
+        );
+      } catch (err) {
+        console.error("initialLoad messages error:", err);
+      } finally {
+        if (active) setInitialLoading(false);
       }
-
-      // Update unread count
-      setUnreadCount(0);
-    } catch (err) {
-      console.error("markMessagesAsRead error:", err);
     }
-  }
 
-  // Fetch unread count for this conversation
-  async function fetchUnreadCount() {
-    try {
-      const supabase = await import("@/lib/supabase/client").then((m) => m.createSupabaseBrowserClient());
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
+    void initial();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, canLoadConversation, adminMode, externalAccess]);
 
-      // Count messages not sent by current user that don't have a read state
-      const { count } = await supabase
-        .from("project_messages")
-        .select("id", { count: "exact", head: true })
-        .eq("project_id", projectId)
-        .neq("sender_id", user.id);
-
-      // Get already read messages
-      const { data: readStates } = await supabase
-        .from("message_read_state")
-        .select("message_id")
-        .eq("project_id", projectId)
-        .eq("user_id", user.id);
-
-      const readIds = new Set((readStates || []).map((r: any) => r.message_id));
-      const unread = (count || 0) - readIds.size;
-      setUnreadCount(Math.max(0, unread));
-    } catch (err) {
-      console.error("fetchUnreadCount error:", err);
-    }
-  }
-
-  // Initial load
   useEffect(() => {
-    fetchMessages().then(setMessages);
-    fetchUnreadCount();
-  }, [projectId]);
-
-  // Mark as read when conversation is viewed
-  useEffect(() => {
-    if (project && ready && messages.length > 0) {
-      setHasViewedConversation(true);
-      markMessagesAsRead();
-    }
-  }, [messages.length, project, ready]);
-
-  // Poll for new messages every 3 seconds when tab is visible
-  useEffect(() => {
-    if (!project || !ready) return;
-
-    let intervalId: NodeJS.Timeout | null = null;
-    let latestMessageId: string | null = null;
-    let isPaused = false;
-
-    // Run once immediately to set baseline
-    fetchMessages().then((msgs) => {
-      if (msgs.length > 0) {
-        latestMessageId = msgs[msgs.length - 1].id;
+    if (!canLoadConversation || messages.length === 0 || !currentUserId) return;
+    if (demoMessages && demoMessages.length > 0) return;
+    let active = true;
+    async function markRead() {
+      const marked = await markMessagesAsRead(messages, currentUserId, readIds);
+      if (active && marked.length > 0) {
+        setReadIds((prev) => Array.from(new Set([...prev, ...marked])));
+        setUnreadCount(0);
       }
-    });
+    }
+    void markRead();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length, currentUserId, canLoadConversation]);
 
-    function fetchNewMessages() {
-      if (isPaused) return;
-      fetchMessages().then((newMessages) => {
-        if (newMessages.length === 0) return;
+  // Poll every 3 seconds when tab is visible so Client, Team, and Admin stay in sync.
+  useEffect(() => {
+    if (!canLoadConversation || (demoMessages && demoMessages.length > 0)) return;
+    let paused = false;
 
-        // Avoid duplicate messages by comparing last ID
-        if (latestMessageId && newMessages[newMessages.length - 1].id === latestMessageId) {
-          return;
-        }
-
-        setMessages((prev) => {
-          // Only add messages newer than last known ID
-          const lastId = prev[prev.length - 1]?.id;
-          if (lastId && newMessages[0].id === lastId) return prev;
-          // Prevent adding more than 5 new messages per poll to avoid explosion
-          const toAdd = newMessages.filter((_, idx) => idx < 5);
-          return [...prev, ...toAdd];
+    const timer = setInterval(() => {
+      if (paused || document.visibilityState !== "visible") return;
+      void fetchMessagesData()
+        .then((data) => {
+          setUserRole(data.role);
+          setCurrentUserId(data.userId);
+          if (data.assignedDeveloperName) setResolvedDevName(data.assignedDeveloperName);
+          const mapped = data.messages.map((row) => mapRow(row, data.userId));
+          setMessages((prev) => {
+            if (
+              prev.length === mapped.length &&
+              prev[prev.length - 1]?.id === mapped[mapped.length - 1]?.id
+            ) {
+              return prev;
+            }
+            return mapped;
+          });
+        })
+        .catch(() => {
+          // Silent background poll retry on next tick.
         });
+    }, 3000);
 
-        // Update latest message ID for next poll
-        if (newMessages.length > 0) {
-          latestMessageId = newMessages[newMessages.length - 1].id;
-        }
-      }).catch((err) => {
-        console.error("Polling error:", err);
-        // Don't break conversation on polling error
-      });
+    function onVisibility() {
+      paused = document.visibilityState !== "visible";
     }
-
-    // Start polling interval
-    intervalId = setInterval(fetchNewMessages, 3000);
-
-    // Tab visibility change listener - pause/resume polling
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible") {
-        isPaused = false;
-        // Polling already running, just resume
-      } else {
-        isPaused = true;
-        // Polling is paused
-      }
-    }
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      if (intervalId) {
-        clearInterval(intervalId);
-        intervalId = null;
-      }
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [project, ready]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, canLoadConversation, adminMode, externalAccess]);
 
-
-  if (!ready || !project) {
+  if (!ready) {
     return (
-      <div className="min-h-[500px] flex items-center justify-center">
-        <Loader2 className="h-16 w-16 text-violet-400/60" aria-hidden />
-        <p className="mt-4 text-slate-500">Loading conversation…</p>
+      <Card className="flex min-h-[260px] items-center justify-center p-6 text-slate-400">
+        <Loader2 className="mr-2 size-5 animate-spin text-violet-400" aria-hidden />
+        Loading conversation…
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-[260px] items-center justify-center p-6">
+        <ProjectError error={error} onRetry={reload} />
       </div>
     );
   }
 
-  // Client conversation view (no internal chat)
-  if (userRole === "client") {
+  if (!project && !adminMode && !externalAccess) {
     return (
-      <div className="min-h-[500px]">
-        <SectionHeader
-          eyebrow="Client conversation"
-          title={project.title}
-          description="Project discussion with our team"
-          action={
-            <Badge
-              tone="violet"
-              className="ml-2"
-            >{unreadCount}</Badge>
-          }
-        />
-
-        <Card className="p-4">
-          <div className="conversation-messages space-y-4" role="list">
-            {messages.map((message) => (
-              <MessageBubble
-                key={message.id}
-                message={message}
-                currentUserRole={userRole ?? "client"}
-                isCurrentUser={message.role === (userRole ?? "client")}
-              />
-            ))}
-
-            {/* No more messages indicator */}
-            {messages.length === 0 && (
-              <p className="text-slate-400/70 text-sm italic">No messages yet</p>
-            )}
-          </div>
-        </Card>
-
-        {/* Message input */}
-        <Card className="p-4 border-t border-white/[0.05]">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendMessage();
-            }}
-            className="space-y-3"
-          >
-            <div className="flex gap-3">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder="Type a message…"
-                disabled={isSending}
-                className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
-                aria-label="Type a message"
-              />
-              <Button
-                type="submit"
-                disabled={!draft.trim() || isSending}
-                className="rounded-border py-2 px-4"
-              >
-                {isSending ? "Sending…" : "Send"}
-              </Button>
-            </div>
-          </form>
-        </Card>
+      <div className="flex min-h-[260px] items-center justify-center p-6">
+        <ProjectMissing />
       </div>
     );
   }
 
-  // Admin/developer sees conversation
+  const effectiveDevName = assignedDeveloperName ?? resolvedDevName ?? project?.assignedDeveloperName;
+
   return (
-    <div className="min-h-[500px]">
-      <SectionHeader
-        eyebrow="Project conversation"
-        title={project.title}
-        description="Client discussion and internal team coordination"
-        action={
-          <Badge
-            tone="violet"
-            className="ml-2"
-          >{unreadCount}</Badge>
-        }
-      />
+    <Card className="overflow-hidden p-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-white/[0.02] px-5 py-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-violet-300">
+            Shared project conversation
+          </p>
+          <h3 className="mt-0.5 text-base font-semibold text-white">
+            {resolvedTitle ?? "Project conversation"}
+          </h3>
+          <p className="mt-0.5 text-xs text-slate-400">
+            {effectiveDevName
+              ? `Client, ${effectiveDevName}, and Admin share this live thread.`
+              : "Client and Admin conversation. Once accepted, the assigned team joins this thread."}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {effectiveDevName ? (
+            <Badge tone="green" dot>
+              {effectiveDevName}
+            </Badge>
+          ) : null}
+          {unreadCount > 0 ? <Badge tone="violet">{unreadCount} new</Badge> : null}
+        </div>
+      </div>
 
-      <Card className="p-4 space-y-4">
-        {/* Client Conversation Section */}
-        <h3 className="text-sm font-semibold text-white mb-2">Client conversation</h3>
-        <p className="text-slate-400/70 text-sm mb-3">
-          Messages between you, the client, and assigned developer
-        </p>
-
-        <div className="conversation-messages space-y-4" role="list">
-          {messages.map((message) => (
+      <div className="max-h-[460px] min-h-[220px] space-y-3 overflow-y-auto p-5" role="list">
+        {initialLoading ? (
+          <div className="flex items-center justify-center py-12 text-sm text-slate-400">
+            <Loader2 className="mr-2 size-4 animate-spin text-violet-400" aria-hidden />
+            Loading messages…
+          </div>
+        ) : messages.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-white/10 py-10 text-center">
+            <p className="text-sm text-slate-300">No messages yet</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Start the conversation below. Updates appear automatically every few seconds.
+            </p>
+          </div>
+        ) : (
+          messages.map((message) => (
             <MessageBubble
               key={message.id}
               message={message}
-              currentUserRole={userRole ?? "admin"}
-              isCurrentUser={message.role === (userRole ?? "admin")}
+              onRetry={(m) => void sendMessage(m)}
+              isCurrentUser={Boolean(
+                (currentUserId && message.senderId === currentUserId) ||
+                  (!currentUserId && userRole && message.role === userRole),
+              )}
             />
-          ))}
-
-          {/* No more messages */}
-          {messages.length === 0 && (
-            <p className="text-slate-400/70 text-sm italic">No messages yet</p>
-          )}
-        </div>
-
-        {/* Message input area */}
-        <Card className="p-4 border-t border-white/[0.05]">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (userRole === "admin" || userRole === "developer") {
-                sendMessage();
-              } else {
-                sendMessage();
-              }
-            }}
-            className="space-y-3"
-          >
-            <div className="flex gap-3">
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder={userRole === "admin" || userRole === "developer" ? "Internal team message..." : "Type a message…"}
-                disabled={isSending}
-                className="flex-1 rounded-border px-4 py-2 border border-white/[0.1] bg-white/[0.02] text-slate-100 focus:outline-none focus:ring-2 focus:ring-violet-400/30"
-                aria-label="Type a message"
-              />
-              <Button
-                type="submit"
-                disabled={!draft.trim() || isSending}
-                className="rounded-border py-2 px-4"
-              >
-                {isSending ? "Sending…" : "Send"}
-              </Button>
-            </div>
-          </form>
-        </Card>
-
-        {/* Developer assignment info */}
-        {userRole === "admin" && (
-          <div className="mt-4 p-3 rounded-xl border border-violet-500/20 bg-violet-500/05">
-            <p className="text-xs font-medium uppercase tracking-[0.1em] text-violet-300/80">
-              Assigned developer
-            </p>
-            <p className="mt-1 text-slate-300">
-              {project.assignedDeveloperName || "Not assigned yet"}
-              {project.assignedDeveloperId ? ` (${project.assignedDeveloperId})` : ""}
-            </p>
-            <p className="mt-2 text-violet-300/50 text-xs">
-              Assign a developer to enable client delegation.
-            </p>
-          </div>
+          ))
         )}
-      </Card>
-    </div>
+        <div ref={messagesEndRef} />
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void sendMessage();
+        }}
+        className="border-t border-white/[0.06] bg-white/[0.015] p-4"
+      >
+        <div className="flex gap-2.5">
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder={
+              readOnly
+                ? "Read-only conversation"
+                : userRole === "admin"
+                  ? "Reply as Admin…"
+                  : userRole === "developer"
+                    ? "Reply as assigned developer team…"
+                    : "Message your assigned team…"
+            }
+            disabled={isSending || Boolean(readOnly)}
+            className="flex-1 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-violet-400/50 focus:outline-none focus:ring-2 focus:ring-violet-400/20"
+            aria-label="Type a message"
+          />
+          <Button
+            type="submit"
+            disabled={!draft.trim() || isSending || Boolean(readOnly)}
+            loading={isSending}
+            leftIcon={<Send className="size-4" aria-hidden />}
+          >
+            Send
+          </Button>
+        </div>
+      </form>
+    </Card>
   );
 }

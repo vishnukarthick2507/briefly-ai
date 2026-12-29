@@ -9,11 +9,10 @@ import {
   deleteTestUsers,
   getLocalSupabaseConfig,
   signIn,
+  type LocalSupabaseConfig,
 } from "../helpers/local";
 
-const config = getLocalSupabaseConfig();
-assertLocalSupabaseUrl(config.url);
-const runIntegration = process.env.RUN_LOCAL_INTEGRATION === "1";
+let config: LocalSupabaseConfig;
 
 const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const userA = {
@@ -134,10 +133,10 @@ async function countRows(
   return count ?? 0;
 }
 
-const describeIntegration = runIntegration ? describe : describe.skip;
-
-describeIntegration("local Supabase workflow integration", () => {
+describe("local Supabase workflow integration", () => {
   beforeAll(async () => {
+    config = getLocalSupabaseConfig();
+    assertLocalSupabaseUrl(config.url);
     admin = createServiceClient(config);
     await createTestUser(admin, userA);
     await createTestUser(admin, userB);
@@ -165,15 +164,30 @@ describeIntegration("local Supabase workflow integration", () => {
     expect(error).toBeNull();
     expect(data.user).toBeTruthy();
     if (data.user) createdUserIds.push(data.user.id);
+
+    // Confirmations are disabled in the local hackathon environment, so
+    // signup creates a usable session right away.
     expect(data.session).not.toBeNull();
+
+    // The auth trigger creates the client profile from signup metadata.
     const { data: profile, error: profileError } = await anon
       .from("profiles")
-      .select("full_name, role")
+      .select("full_name, role, email, phone, company")
       .eq("id", data.user!.id)
       .maybeSingle();
     expect(profileError).toBeNull();
     expect(profile?.full_name).toBe("Signup Test");
     expect(profile?.role).toBe("client");
+    expect(profile?.email).toBe(email);
+
+    // The same credentials can sign in again.
+    const signedIn = await anon.auth.signInWithPassword({
+      email,
+      password: "LocalTest123!",
+    });
+    expect(signedIn.error).toBeNull();
+    expect(signedIn.data.session).not.toBeNull();
+    expect(signedIn.data.user?.id).toBe(data.user?.id);
   });
 
   it("persists analysis once, refuses duplicates and supports a safe draft retry", async () => {

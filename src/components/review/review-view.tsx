@@ -21,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import {
   ApprovalStatusBadge,
   RequirementStatusBadge,
@@ -35,6 +36,7 @@ import { Input } from "@/components/ui/form-controls";
 import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
+import { useProject } from "@/lib/hooks/use-project";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   PRIORITY_META,
@@ -44,6 +46,7 @@ import {
   REQUIREMENT_STATUS_META,
   SOURCE_TYPE_LABELS,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, percent } from "@/lib/utils";
 import type {
   Question,
@@ -228,7 +231,7 @@ function ReviewItem({
               return (
                 <Link
                   key={question.id}
-                  href={`/projects/${projectId}/questions#question-${question.id}`}
+                  href={`${projectPath(projectId)}/questions#question-${question.id}`}
                   className="group flex items-start justify-between gap-3 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 transition hover:border-violet-400/25 hover:bg-white/[0.04]"
                 >
                   <span className="text-xs leading-5 text-slate-300">{question.question}</span>
@@ -357,7 +360,8 @@ function ReviewItem({
 
 export function ReviewView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, reviewRequirement } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
+  const { reviewRequirement } = useProjects();
   const { toast } = useToast();
 
   const [filter, setFilter] = useState<FilterValue>("all");
@@ -368,8 +372,7 @@ export function ReviewView() {
   const [rejecting, setRejecting] = useState(false);
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === params.id);
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const projectId = project.id;
@@ -436,6 +439,7 @@ export function ReviewView() {
     setBusyKey(`${requirement.id}:${decision}`);
     try {
       await reviewRequirement(projectId, requirement.id, decision);
+      await reload();
       if (decision === "approved") {
         const classification =
           requirement.status !== "confirmed"
@@ -470,6 +474,7 @@ export function ReviewView() {
     setRejecting(true);
     try {
       await reviewRequirement(projectId, rejectTarget.id, "rejected");
+      await reload();
       toast({
         title: "Requirement rejected",
         description: `${rejectTarget.code} is excluded from future briefs and kept in the activity log. You can reopen it later.`,
@@ -502,7 +507,7 @@ export function ReviewView() {
           description="This project has no extracted requirements yet. Return to the overview to see what the analysis produced."
           action={
             <Link
-              href={`/projects/${project.id}`}
+              href={projectPath(project.id)}
               className="text-sm font-semibold text-violet-300 hover:text-violet-200"
             >
               Back to overview
@@ -709,7 +714,7 @@ export function ReviewView() {
           approved scope.
         </p>
         <Link
-          href={`/projects/${project.id}/brief`}
+          href={`${projectPath(project.id)}/brief`}
           className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-violet-300 transition hover:text-violet-200"
         >
           Go to project brief

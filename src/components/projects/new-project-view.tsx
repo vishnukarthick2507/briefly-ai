@@ -130,13 +130,17 @@ export function NewProjectView() {
         industry: form.industry,
         initialIdea: form.initialIdea.trim(),
       });
+      const analysisFailure = project.activity.find(
+        (event) => event.type === "analysis_failed",
+      );
       toast({
-        title: "Project created",
+        title: project.requirements.length > 0 ? "Project created" : "Project saved, analysis failed",
         description:
           project.requirements.length > 0
-            ? `${project.requirements.length} requirements and ${project.questions.length} clarification questions are ready to review.`
-            : "Analysis did not add requirements. Open the project to review its status.",
-        variant: "success",
+            ? `${project.requirements.length} requirements, ${project.gaps.length} risks and ${project.questions.length} clarification questions are ready to review.`
+            : analysisFailure?.detail ??
+              "The AI analysis did not finish. Open the project to retry.",
+        variant: project.requirements.length > 0 ? "success" : "error",
       });
       router.push(`/projects/${project.id}`);
     } catch (error) {
@@ -316,11 +320,11 @@ export function NewProjectView() {
                   rightIcon={submitting ? undefined : <ArrowRight className="size-4" aria-hidden />}
                   className="w-full sm:w-auto"
                 >
-                  {submitting ? "Analysing your idea…" : "Analyse idea & create project"}
+                  {submitting ? "Running the analysis agents…" : "Analyse idea & create project"}
                 </Button>
                 <p className="text-center text-[11px] text-slate-500 sm:text-right">
                   {submitting
-                    ? "Extracting requirements, gaps, and clarification questions."
+                    ? "Extracting requirements, risks, and clarification questions."
                     : "You can review everything on the next screen."}
                 </p>
               </div>

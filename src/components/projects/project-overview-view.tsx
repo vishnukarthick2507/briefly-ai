@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { Card, SectionHeader } from "@/components/ui/card";
@@ -25,6 +26,7 @@ import { Progress } from "@/components/ui/progress";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { isDemoMode } from "@/lib/config";
+import { useProject } from "@/lib/hooks/use-project";
 import { useProjects } from "@/lib/providers/project-provider";
 import {
   AUDIT_STATUS_META,
@@ -33,6 +35,7 @@ import {
   QUESTION_STATUS_META,
   REQUIREMENT_STATUS_META,
 } from "@/lib/status";
+import { projectPath } from "@/lib/project-links";
 import { cn, formatDate, formatDateTime, truncate } from "@/lib/utils";
 import type { RequirementStatus } from "@/types";
 
@@ -45,29 +48,34 @@ const STATUS_ORDER: RequirementStatus[] = [
 
 export function ProjectOverviewView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, analyzeProject } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
+  const { analyzeProject } = useProjects();
   const { toast } = useToast();
   const [analyzing, setAnalyzing] = useState(false);
-  const id = params.id;
+  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [responseDraft, setResponseDraft] = useState("");
+  const [sendingResponse, setSendingResponse] = useState(false);
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === id);
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
+
+  const projectId = project.id;
 
   async function handleRetryAnalysis() {
     if (!project) return;
     setAnalyzing(true);
     try {
-      const updated = await analyzeProject(project.id);
+      await analyzeProject(project.id);
+      await reload();
       toast({
         title: "Analysis completed",
-        description: `${updated.requirements.length} requirements and ${updated.questions.length} questions are ready.`,
+        description: `${project.requirements.length} requirements and ${project.questions.length} questions are ready.`,
         variant: "success",
       });
     } catch (error) {
       toast({
-        title: "Analysis failed again",
+        title: "Analysis failed",
         description: error instanceof Error ? error.message : "Please try again in a moment.",
         variant: "error",
       });
@@ -76,9 +84,38 @@ export function ProjectOverviewView() {
     }
   }
 
-  const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
+  async function respondToClarification(cid: string) {
+    if (!responseDraft.trim()) return;
+    setSendingResponse(true);
+    try {
+      const res = await fetch(`/api/projects/${projectId}/clarifications/${cid}/respond`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: responseDraft }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.error?.message ?? "The response could not be saved.");
+      }
+      setResponseDraft("");
+      setRespondingId(null);
+      await reload();
+      toast({ title: "Response sent", variant: "success" });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "error",
+      });
+    } finally {
+      setSendingResponse(false);
+    }
+  }
 
-  const base = `/projects/${id}`;
+  const needsAnalysis = project.status === "draft" && project.requirements.length === 0;
+  const lastFailure = project.activity.find((event) => event.type === "analysis_failed");
+
+  const base = projectPath(project.id);
   const active = project.requirements.filter(
     (requirement) => requirement.approvalStatus !== "rejected",
   );
@@ -218,9 +255,14 @@ export function ProjectOverviewView() {
               The AI analysis did not finish for this draft.
             </h2>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-300">
-              The project is saved. Run the four analysis agents again to extract requirements,
-              risks and clarification questions. A retry never duplicates existing results.
+              The project is saved. Run the analysis again to extract requirements, risks and
+              clarification questions. A retry never duplicates existing results.
             </p>
+            {lastFailure ? (
+              <p className="mt-1.5 max-w-2xl text-xs leading-5 text-amber-100/70">
+                Last failure: {lastFailure.detail}
+              </p>
+            ) : null}
           </div>
           <Button
             loading={analyzing}
@@ -374,7 +416,7 @@ export function ProjectOverviewView() {
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                   <Link
-                    href={"/projects/" + id + "/conversation"}
+                    href={`${base}/conversation`}
                     className={buttonStyles("secondary", "sm", "ml-2")}
                   >
                     Conversation
@@ -522,6 +564,34 @@ export function ProjectOverviewView() {
                 <dd className="text-right font-medium text-slate-200">{project.industry}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
+                <dt className="text-slate-500">Assigned team</dt>
+                <dd className="text-right font-medium text-emerald-300">
+                  {project.assignedDeveloperName ?? "Not assigned yet"}
+                </dd>
+              </div>
+              {project.submittedAt ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="flex items-center gap-1.5 text-slate-500">
+                    <CalendarDays className="size-3.5" aria-hidden />
+                    Submitted
+                  </dt>
+                  <dd className="text-right font-medium text-slate-200">
+                    {formatDate(project.submittedAt)}
+                  </dd>
+                </div>
+              ) : null}
+              {project.assignedAt ? (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="flex items-center gap-1.5 text-slate-500">
+                    <CheckCircle2 className="size-3.5 text-emerald-400" aria-hidden />
+                    Assigned
+                  </dt>
+                  <dd className="text-right font-medium text-slate-200">
+                    {formatDate(project.assignedAt)}
+                  </dd>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between gap-3">
                 <dt className="flex items-center gap-1.5 text-slate-500">
                   <CalendarDays className="size-3.5" aria-hidden />
                   Created
@@ -552,6 +622,73 @@ export function ProjectOverviewView() {
               <p className="mt-3 text-[11px] text-slate-600">Source: project intake</p>
             </div>
           </Card>
+
+          {/* Developer clarification requests */}
+          {(project.clarifications ?? []).length > 0 ? (
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-white">Clarification requests</h2>
+              <ul className="space-y-3">
+                {(project.clarifications ?? []).map((c) => (
+                  <li key={c.id} className="rounded-xl border border-white/[0.06] bg-white/[0.022] p-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-slate-100">{c.subject}</span>
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-slate-300">{c.status}</span>
+                    </div>
+                    <p className="mt-1.5 text-slate-300 whitespace-pre-wrap">{c.message}</p>
+                    {c.responses?.length ? (
+                      <ul className="mt-2 space-y-1 border-l border-white/10 pl-3">
+                        {c.responses.map((r) => (
+                          <li key={r.id} className="text-slate-400">
+                            <span className="text-slate-200">{r.respondedByName ?? "You"}:</span> {r.message}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {c.status === "open" ? (
+                      <div className="mt-2 space-y-2">
+                        {respondingId === c.id ? (
+                          <>
+                            <textarea
+                              value={responseDraft}
+                              onChange={(e) => setResponseDraft(e.target.value)}
+                              rows={3}
+                              placeholder="Your response"
+                              className="w-full rounded-lg border border-white/10 bg-transparent p-2 text-slate-100"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => void respondToClarification(c.id)}
+                                disabled={sendingResponse || !responseDraft.trim()}
+                                className="rounded-lg bg-violet-600 px-3 py-1.5 text-white disabled:opacity-50"
+                              >
+                                {sendingResponse ? "Sending…" : "Send response"}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRespondingId(null);
+                                  setResponseDraft("");
+                                }}
+                                className="rounded-lg border border-white/10 px-3 py-1.5 text-slate-300"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => setRespondingId(c.id)}
+                            className="text-xs text-violet-300 hover:underline"
+                          >
+                            Respond
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
 
           {/* Recent activity */}
           <Card className="p-5">

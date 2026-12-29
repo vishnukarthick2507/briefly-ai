@@ -13,15 +13,18 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
+import { projectPath, SAMPLE_PROJECT_ID } from "@/lib/project-links";
 import { BriefDocument } from "@/components/brief/brief-document";
 import { SubmitBriefDialog } from "@/components/brief/submit-brief-dialog";
 import { ProjectMissing } from "@/components/projects/project-missing";
+import { ProjectError } from "@/components/projects/project-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { isDemoMode } from "@/lib/config";
+import { useProject } from "@/lib/hooks/use-project";
 import { useProjects } from "@/lib/providers/project-provider";
 import { AUDIT_STATUS_META } from "@/lib/status";
 import { formatDateTime, percent } from "@/lib/utils";
@@ -69,7 +72,8 @@ function auditToastText(audit: {
 
 export function BriefView() {
   const params = useParams<{ id: string }>();
-  const { projects, ready, generateBrief, submitProject } = useProjects();
+  const { project, ready, error, reload } = useProject(params.id);
+  const { generateBrief, submitProject } = useProjects();
   const { toast } = useToast();
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -78,13 +82,12 @@ export function BriefView() {
   const [submitOpen, setSubmitOpen] = useState(false);
 
   if (!ready) return <PageSkeleton />;
-
-  const project = projects.find((item) => item.id === params.id);
+  if (error) return <ProjectError error={error} onRetry={reload} />;
   if (!project) return <ProjectMissing />;
 
   const projectId = project.id;
   const latest = project.briefs[0];
-  const base = `/projects/${project.id}`;
+  const base = projectPath(project.id);
   const active = project.requirements.filter(
     (requirement) => requirement.approvalStatus !== "rejected",
   );
@@ -102,6 +105,7 @@ export function BriefView() {
     setGenerating(true);
     try {
       const updated = await generateBrief(projectId);
+      await reload();
       const brief = updated.briefs[0];
       if (brief) {
         toast({
@@ -124,10 +128,10 @@ export function BriefView() {
   }
 
   async function handleDownload() {
-    if (isDemoMode) {
+    if (isDemoMode || project?.id === SAMPLE_PROJECT_ID) {
       toast({
-        title: "PDF export needs the connected workspace",
-        description: "Sign in with the connected account to download the server-generated PDF.",
+        title: "The sample project has no PDF",
+        description: "Start your own project to create a brief and download it as a PDF.",
         variant: "info",
       });
       return;
@@ -179,6 +183,7 @@ export function BriefView() {
     setSubmitting(true);
     try {
       const updated = await submitProject(projectId, input);
+      await reload();
       setSubmitOpen(false);
       toast({
         title: "Project submitted for review",
